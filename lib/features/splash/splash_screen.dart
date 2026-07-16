@@ -1,36 +1,58 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
-class SplashScreen extends StatelessWidget {
+import 'package:flutter/material.dart';
+import 'welcome_screen.dart';
+
+class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
   @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> {
+  @override
+  void initState() {
+    super.initState();
+
+    Timer(const Duration(seconds: 3), () {
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const WelcomeScreen(),
+        ),
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0B1020),
+    return const Scaffold(
+      backgroundColor: Color(0xFF0B1020),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
+          children: [
             Icon(
               Icons.auto_awesome,
-              size: 90,
               color: Color(0xFF6C63FF),
+              size: 90,
             ),
-            SizedBox(height: 24),
+            SizedBox(height: 20),
             Text(
-              'FARUNETIC',
+              "FARUNETIC",
               style: TextStyle(
-                fontSize: 38,
-                fontWeight: FontWeight.bold,
                 color: Colors.white,
-                letterSpacing: 2,
+                fontSize: 36,
+                fontWeight: FontWeight.bold,
               ),
             ),
-            SizedBox(height: 12),
+            SizedBox(height: 10),
             Text(
-              'Create • Automate • Earn',
+              "Create • Automate • Earn",
               style: TextStyle(
-                fontSize: 16,
                 color: Colors.white70,
               ),
             ),
