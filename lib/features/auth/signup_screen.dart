@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../core/models/user_model.dart';
+import '../../core/services/firestore_service.dart';
 
 import '../../theme/app_colors.dart';
 import '../../core/services/auth_service.dart';
@@ -19,7 +21,7 @@ class _SignupScreenState extends State<SignupScreen> {
       TextEditingController();
 
   final AuthService authService = AuthService();
-
+  final FirestoreService firestoreService = FirestoreService();
   bool obscurePassword = true;
   bool obscureConfirmPassword = true;
   bool isLoading = false;
@@ -58,10 +60,22 @@ class _SignupScreenState extends State<SignupScreen> {
     try {
       debugPrint("Starting Signup...");
 
-      await authService.signUp(
+      final credential = await authService.signUp(
         email: emailController.text.trim(),
         password: passwordController.text.trim(),
       );
+
+      final user = UserModel(
+        uid: credential.user!.uid,
+        name: nameController.text.trim(),
+        email: emailController.text.trim(),
+        photo: "",
+        coins: 100,
+        plan: "Free",
+        createdAt: DateTime.now(),
+      );
+
+      await firestoreService.createUser(user);
 
       debugPrint("Signup Success");
 

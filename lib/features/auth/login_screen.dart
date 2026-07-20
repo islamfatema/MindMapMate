@@ -3,7 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../core/services/auth_service.dart';
 import '../../theme/app_colors.dart';
-import '../dashboard/dashboard_screen.dart';
+import '../dashboard/dashboard_screen_old.dart';
 import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -49,10 +49,11 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (!mounted) return;
-
-      Navigator.pushReplacement(
-        context,
+      debugPrint("Going to Dashboard...");
+      debugPrint("Current User: ${FirebaseAuth.instance.currentUser?.email}");
+      Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const DashboardScreen()),
+        (route) => false,
       );
     } on FirebaseAuthException catch (e) {
       String message = "Login Failed";

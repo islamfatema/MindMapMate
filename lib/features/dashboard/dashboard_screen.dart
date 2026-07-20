@@ -1,74 +1,52 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
-import '../auth/login_screen.dart';
+import 'widgets/dashboard_header.dart';
+import 'widgets/astra_hero.dart';
+import 'widgets/faru_income_card.dart';
+import 'widgets/quick_services.dart';
+import 'widgets/mission_card.dart';
+import 'widgets/stats_card.dart';
+import 'widgets/recent_activity.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
-  Future<void> logout(BuildContext context) async {
-    await FirebaseAuth.instance.signOut();
-
-    if (!context.mounted) return;
-
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-      (route) => false,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-
     return Scaffold(
-      backgroundColor: const Color(0xFF0B1020),
+      backgroundColor: const Color(0xff0B1020),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              DashboardHeader(),
 
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0B1020),
-        elevation: 0,
-        title: const Text("FARUNETIC Dashboard"),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () => logout(context),
+              SizedBox(height: 25),
+
+              AstraHero(),
+
+              SizedBox(height: 25),
+
+              FaruIncomeCard(),
+
+              SizedBox(height: 25),
+
+              QuickServices(),
+
+              SizedBox(height: 25),
+
+              MissionCard(),
+
+              SizedBox(height: 25),
+
+              StatsCard(),
+
+              SizedBox(height: 25),
+
+              RecentActivity(),
+            ],
           ),
-        ],
-      ),
-
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.rocket_launch, color: Colors.cyan, size: 80),
-
-            const SizedBox(height: 25),
-
-            const Text(
-              "Welcome to FARUNETIC 🚀",
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            Text(
-              user?.email ?? "No Email",
-              style: const TextStyle(color: Colors.white70, fontSize: 18),
-            ),
-
-            const SizedBox(height: 40),
-
-            ElevatedButton.icon(
-              onPressed: () => logout(context),
-              icon: const Icon(Icons.logout),
-              label: const Text("Logout"),
-            ),
-          ],
         ),
       ),
     );
