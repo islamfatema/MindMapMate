@@ -3,7 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../core/services/auth_service.dart';
 import '../../theme/app_colors.dart';
-import '../dashboard/dashboard_screen_old.dart';
+import '../dashboard/old_dashboard_screen.dart';
 import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {

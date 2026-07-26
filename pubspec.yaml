@@ -1,6 +1,6 @@
 name: farunetic
-description: "A new Flutter project."
-publish_to: 'none'
+description: "FARUNETIC AI Platform"
+publish_to: "none"
 
 version: 1.0.0+1
 
@@ -21,9 +21,16 @@ dependencies:
   # State Management
   provider: ^6.1.2
 
-  # Voice
+  # Voice AI
   speech_to_text: ^7.0.0
-  flutter_tts: ^4.0.2
+  flutter_tts: ^4.2.3
+
+  # AI & Networking
+  http: ^1.2.1
+  flutter_markdown: ^0.7.3
+
+  # Image Picker
+  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_test:

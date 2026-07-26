@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../astra/astra_chat_screen.dart';
+import '../../create/create_hub_screen.dart';
 
 class AstraHero extends StatelessWidget {
   const AstraHero({super.key});
@@ -41,12 +43,12 @@ class AstraHero extends StatelessWidget {
             spacing: 12,
             runSpacing: 12,
             children: [
+              // TALK
               ElevatedButton.icon(
                 onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text("🎤 ASTRA Voice - Coming Soon"),
-                    ),
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AstraChatScreen()),
                   );
                 },
                 icon: const Icon(Icons.mic),
@@ -54,33 +56,31 @@ class AstraHero extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,
                   foregroundColor: Colors.deepPurple,
-                  minimumSize: const Size(130, 50),
                 ),
               ),
 
+              // CHAT
               OutlinedButton.icon(
                 onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text("💬 ASTRA Chat - Coming Soon"),
-                    ),
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AstraChatScreen()),
                   );
                 },
-                icon: const Icon(Icons.chat_bubble_outline),
+                icon: const Icon(Icons.chat),
                 label: const Text("Chat"),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.white,
                   side: const BorderSide(color: Colors.white),
-                  minimumSize: const Size(130, 50),
                 ),
               ),
 
+              // CREATE
               OutlinedButton.icon(
                 onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text("✨ ASTRA Create - Coming Soon"),
-                    ),
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CreateHubScreen()),
                   );
                 },
                 icon: const Icon(Icons.auto_awesome),
@@ -88,7 +88,6 @@ class AstraHero extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.white,
                   side: const BorderSide(color: Colors.white),
-                  minimumSize: const Size(130, 50),
                 ),
               ),
             ],

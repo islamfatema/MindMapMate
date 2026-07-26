@@ -104,7 +104,7 @@ class _ServiceCard extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 24,
-            backgroundColor: color.withOpacity(.15),
+            backgroundColor: color.withValues(alpha: .15),
             child: Icon(icon, color: color, size: 26),
           ),
           const SizedBox(height: 12),

@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+
+import '../../core/services/ai_service.dart';
 
 class AstraChatScreen extends StatefulWidget {
   const AstraChatScreen({super.key});
@@ -8,28 +13,252 @@ class AstraChatScreen extends StatefulWidget {
 }
 
 class _AstraChatScreenState extends State<AstraChatScreen> {
+  //==========================
+  // SERVICES
+  //==========================
+
+  final AIService ai = AIService();
+
+  //==========================
+  // CONTROLLERS
+  //==========================
+
   final TextEditingController controller = TextEditingController();
+
+  final ScrollController scrollController = ScrollController();
+
+  //==========================
+  // VOICE
+  //==========================
+
+  final FlutterTts tts = FlutterTts();
+
+  final stt.SpeechToText speech = stt.SpeechToText();
+
+  //==========================
+  // STATE
+  //==========================
+
+  bool loading = false;
+
+  bool isListening = false;
+
+  bool autoSpeak = true;
+
+  //==========================
+  // CHAT
+  //==========================
 
   final List<Map<String, dynamic>> messages = [
     {
       "isUser": false,
-      "text": "👋 Hello! I am ASTRA.\nHow can I help you today?",
+      "text": "👋 Hello! I'm ASTRA.\nHow can I help you today?",
     },
   ];
 
-  void sendMessage() {
-    if (controller.text.trim().isEmpty) return;
+  @override
+  void initState() {
+    super.initState();
+
+    initializeVoice();
+  }
+
+  Future<void> initializeVoice() async {
+    final available = await speech.initialize();
+
+    if (!available) {
+      debugPrint("Speech recognition is not available.");
+      return;
+    }
+
+    await tts.awaitSpeakCompletion(true);
+
+    await tts.setSpeechRate(0.45);
+
+    await tts.setPitch(1.0);
+
+    await tts.setVolume(1.0);
+
+    await tts.setLanguage("en-US");
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+
+    scrollController.dispose();
+
+    tts.stop();
+
+    speech.stop();
+
+    super.dispose();
+  }
+  //==========================
+  // SPEECH TO TEXT
+  //==========================
+
+  Future<void> startListening() async {
+    final available = await speech.initialize();
+
+    if (!available) return;
 
     setState(() {
-      messages.add({"isUser": true, "text": controller.text});
+      isListening = true;
+    });
 
-      messages.add({
-        "isUser": false,
-        "text": "ASTRA received:\n${controller.text}",
+    await speech.listen(
+      localeId: null,
+      listenMode: stt.ListenMode.dictation,
+      partialResults: true,
+      onResult: (result) {
+        setState(() {
+          controller.text = result.recognizedWords;
+          controller.selection = TextSelection.fromPosition(
+            TextPosition(offset: controller.text.length),
+          );
+        });
+      },
+    );
+  }
+
+  Future<void> stopListening() async {
+    await speech.stop();
+
+    if (!mounted) return;
+
+    setState(() {
+      isListening = false;
+    });
+
+    if (controller.text.trim().isNotEmpty) {
+      await sendMessage();
+    }
+  }
+
+  //==========================
+  // SEND MESSAGE
+  //==========================
+
+  Future<void> sendMessage() async {
+    if (controller.text.trim().isEmpty) return;
+
+    final prompt = controller.text.trim();
+
+    controller.clear();
+
+    setState(() {
+      loading = true;
+
+      messages.add({"isUser": true, "text": prompt});
+    });
+
+    scrollToBottom();
+
+    try {
+      final reply = await ai.sendMessage(prompt.trim(), history: const []);
+
+      if (!mounted) return;
+
+      setState(() {
+        loading = false;
+
+        messages.add({"isUser": false, "text": reply});
       });
 
-      controller.clear();
+      // Auto language for TTS
+      // Auto language for TTS
+      if (reply.contains(RegExp(r'[\u0980-\u09FF]'))) {
+        await tts.setLanguage("bn-BD");
+      } else if (reply.contains(RegExp(r'[\u0600-\u06FF]'))) {
+        await tts.setLanguage("ar-SA");
+      } else {
+        await tts.setLanguage("en-US");
+      }
+
+      await tts.stop();
+
+      if (autoSpeak) {
+        await tts.speak(reply);
+      }
+
+      scrollToBottom();
+
+      if (autoSpeak) {
+        await tts.stop();
+        await tts.speak(reply);
+      }
+
+      scrollToBottom();
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        loading = false;
+
+        messages.add({"isUser": false, "text": "ERROR:\n$e"});
+      });
+    }
+  }
+
+  //==========================
+  // SCROLL
+  //==========================
+
+  void scrollToBottom() {
+    Future.delayed(const Duration(milliseconds: 250), () {
+      if (!scrollController.hasClients) return;
+
+      scrollController.animateTo(
+        scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
     });
+  }
+
+  //==========================
+  // CHAT BUBBLE
+  //==========================
+
+  Widget bubble(bool isUser, String text) {
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: Column(
+        crossAxisAlignment: isUser
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        children: [
+          Container(
+            constraints: const BoxConstraints(maxWidth: 330),
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: isUser ? Colors.deepPurple : const Color(0xff1B2238),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: SelectableText(
+              text,
+              style: const TextStyle(color: Colors.white, fontSize: 16),
+            ),
+          ),
+          if (!isUser)
+            TextButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: text));
+
+                if (!mounted) return;
+
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text("Copied")));
+              },
+              icon: const Icon(Icons.copy, size: 16),
+              label: const Text("Copy"),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -40,46 +269,37 @@ class _AstraChatScreenState extends State<AstraChatScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xff0B1020),
         elevation: 0,
-        title: const Text("ASTRA AI", style: TextStyle(color: Colors.white)),
+        centerTitle: true,
+        title: const Text(
+          "ASTRA AI",
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
       ),
 
       body: Column(
         children: [
           Expanded(
             child: ListView.builder(
+              controller: scrollController,
               padding: const EdgeInsets.all(20),
               itemCount: messages.length,
-              itemBuilder: (context, index) {
+              itemBuilder: (_, index) {
                 final msg = messages[index];
 
-                return Align(
-                  alignment: msg["isUser"]
-                      ? Alignment.centerRight
-                      : Alignment.centerLeft,
-
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 15),
-                    padding: const EdgeInsets.all(16),
-                    constraints: const BoxConstraints(maxWidth: 300),
-                    decoration: BoxDecoration(
-                      color: msg["isUser"]
-                          ? Colors.deepPurple
-                          : const Color(0xff1B2238),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Text(
-                      msg["text"],
-                      style: const TextStyle(color: Colors.white, fontSize: 16),
-                    ),
-                  ),
-                );
+                return bubble(msg["isUser"], msg["text"]);
               },
             ),
           ),
 
+          if (loading)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: CircularProgressIndicator(),
+            ),
+
           Container(
-            padding: const EdgeInsets.all(16),
             color: const Color(0xff161B2F),
+            padding: const EdgeInsets.all(15),
             child: Row(
               children: [
                 Expanded(
@@ -92,19 +312,44 @@ class _AstraChatScreenState extends State<AstraChatScreen> {
                       filled: true,
                       fillColor: const Color(0xff0B1020),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
+                        borderRadius: BorderRadius.circular(18),
                         borderSide: BorderSide.none,
                       ),
                     ),
+                    onSubmitted: (_) => sendMessage(),
                   ),
                 ),
 
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
 
-                FloatingActionButton(
-                  backgroundColor: Colors.deepPurple,
-                  onPressed: sendMessage,
-                  child: const Icon(Icons.send),
+                IconButton(
+                  onPressed: () {
+                    if (isListening) {
+                      stopListening();
+                    } else {
+                      startListening();
+                    }
+                  },
+                  icon: Icon(
+                    isListening ? Icons.mic : Icons.mic_none,
+                    color: isListening ? Colors.red : Colors.white,
+                  ),
+                ),
+
+                const SizedBox(width: 8),
+
+                SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: ElevatedButton(
+                    onPressed: sendMessage,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.deepPurple,
+                      shape: const CircleBorder(),
+                      padding: EdgeInsets.zero,
+                    ),
+                    child: const Icon(Icons.send, color: Colors.white),
+                  ),
                 ),
               ],
             ),

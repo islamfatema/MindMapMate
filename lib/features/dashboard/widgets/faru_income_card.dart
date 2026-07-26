@@ -17,7 +17,7 @@ class FaruIncomeCard extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.green.withOpacity(.35),
+            color: Colors.green.withValues(alpha: .35),
             blurRadius: 30,
             offset: const Offset(0, 15),
           ),
