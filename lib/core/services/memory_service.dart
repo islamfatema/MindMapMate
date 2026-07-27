@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 class MemoryService {
   MemoryService();
@@ -10,11 +11,15 @@ class MemoryService {
   Future<void> saveMessage({required String role, required String text}) async {
     if (text.trim().isEmpty) return;
 
-    await firestore.collection(collection).add({
-      "role": role,
-      "text": text.trim(),
-      "time": FieldValue.serverTimestamp(),
-    });
+    try {
+      await firestore.collection(collection).add({
+        "role": role,
+        "text": text.trim(),
+        "time": FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      debugPrint("Memory Save Error: $e");
+    }
   }
 
   Future<List<Map<String, dynamic>>> loadMessages({int limit = 20}) async {

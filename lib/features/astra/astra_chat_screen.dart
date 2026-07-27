@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
+import '../../core/services/memory_service.dart';
 
 import '../../core/services/ai_service.dart';
 
@@ -18,6 +19,8 @@ class _AstraChatScreenState extends State<AstraChatScreen> {
   //==========================
 
   final AIService ai = AIService();
+
+  final MemoryService memory = MemoryService();
 
   //==========================
   // CONTROLLERS
@@ -55,12 +58,22 @@ class _AstraChatScreenState extends State<AstraChatScreen> {
       "text": "👋 Hello! I'm ASTRA.\nHow can I help you today?",
     },
   ];
-
+  final List<Map<String, dynamic>> conversationHistory = [];
   @override
   void initState() {
     super.initState();
 
     initializeVoice();
+
+    loadConversationMemory();
+  }
+
+  Future<void> loadConversationMemory() async {
+    conversationHistory.clear();
+
+    final history = await memory.loadMessages(limit: 20);
+
+    conversationHistory.addAll(history);
   }
 
   Future<void> initializeVoice() async {
@@ -71,9 +84,9 @@ class _AstraChatScreenState extends State<AstraChatScreen> {
       return;
     }
 
-    await tts.awaitSpeakCompletion(true);
+    //await tts.awaitSpeakCompletion(true);
 
-    await tts.setSpeechRate(0.45);
+    await tts.setSpeechRate(0.62);
 
     await tts.setPitch(1.0);
 
@@ -151,19 +164,36 @@ class _AstraChatScreenState extends State<AstraChatScreen> {
       loading = true;
 
       messages.add({"isUser": true, "text": prompt});
+      conversationHistory.add({"role": "user", "text": prompt});
     });
 
     scrollToBottom();
 
     try {
-      final reply = await ai.sendMessage(prompt.trim(), history: const []);
+      debugPrint("STEP 1");
+      // await memory.saveMessage(role: "user", text: prompt);
 
+      debugPrint("STEP 2");
+
+      final history = List<Map<String, dynamic>>.from(conversationHistory);
+
+      debugPrint("STEP 3");
+
+      final reply = await ai.sendMessage(prompt, history: history);
+
+      debugPrint("STEP 4");
+
+      //    await memory.saveMessage(role: "assistant", text: reply);
+
+      debugPrint("Mounted = $mounted");
       if (!mounted) return;
 
       setState(() {
         loading = false;
 
         messages.add({"isUser": false, "text": reply});
+        conversationHistory.add({"role": "assistant", "text": reply});
+        debugPrint("Messages Count: ${messages.length}");
       });
 
       // Auto language for TTS
@@ -183,13 +213,7 @@ class _AstraChatScreenState extends State<AstraChatScreen> {
       }
 
       scrollToBottom();
-
-      if (autoSpeak) {
-        await tts.stop();
-        await tts.speak(reply);
-      }
-
-      scrollToBottom();
+      //scrollToBottom();
     } catch (e) {
       if (!mounted) return;
 
@@ -293,10 +317,27 @@ class _AstraChatScreenState extends State<AstraChatScreen> {
 
           if (loading)
             const Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: CircularProgressIndicator(),
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  SizedBox(width: 20),
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor: Color(0xff6C4DFF),
+                    child: Icon(Icons.smart_toy, color: Colors.white, size: 18),
+                  ),
+                  SizedBox(width: 12),
+                  Text(
+                    "ASTRA is thinking...",
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 15,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
             ),
-
           Container(
             color: const Color(0xff161B2F),
             padding: const EdgeInsets.all(15),

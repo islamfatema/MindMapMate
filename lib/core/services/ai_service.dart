@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
-
+import 'search_service.dart';
 import 'package:http/http.dart' as http;
-
+import 'package:flutter/foundation.dart';
 import '../config/api_keys.dart';
 import 'prompt_service.dart';
 
 class AIService {
   AIService();
+  final SearchService search = SearchService();
 
   static const String _url = "https://openrouter.ai/api/v1/chat/completions";
 
@@ -15,6 +16,7 @@ class AIService {
     String prompt, {
     List<Map<String, dynamic>> history = const [],
   }) async {
+    debugPrint("AI STEP 1");
     try {
       final List<Map<String, dynamic>> messages = [];
 
@@ -25,9 +27,62 @@ class AIService {
       for (final item in history) {
         messages.add({"role": item["role"], "content": item["text"]});
       }
+      // ==========================
+      // Live Web Search
+      // ==========================
+      bool shouldUseWebSearch(String prompt) {
+        final text = prompt.toLowerCase();
 
+        const keywords = [
+          "today",
+          "latest",
+          "news",
+          "weather",
+          "president",
+          "price",
+          "stock",
+          "currency",
+          "exchange",
+          "score",
+          "election",
+          "breaking",
+          "live",
+        ];
+
+        return keywords.any(text.contains);
+      }
+
+      String webResult = "";
+
+      if (shouldUseWebSearch(prompt)) {
+        webResult = await search.search(prompt);
+      }
+
+      if (webResult.isNotEmpty) {
+        messages.add({
+          "role": "system",
+          "content":
+              """
+You have access to LIVE WEB SEARCH RESULTS.
+
+LIVE WEB SEARCH:
+
+$webResult
+
+Rules:
+
+- If the web search contains the answer, ALWAYS use it.
+- Treat the web search as the most recent source of truth.
+- Do NOT ignore the search result.
+- Do NOT answer from outdated internal knowledge when live search provides newer information.
+- If the search result is insufficient, then use your own knowledge and clearly state that.
+""",
+        });
+      }
       // Current User Message
       messages.add({"role": "user", "content": prompt});
+
+      final stopwatch = Stopwatch()..start();
 
       final response = await http
           .post(
@@ -54,6 +109,8 @@ class AIService {
       if (response.statusCode != 200) {
         return "❌ API Error (${response.statusCode})\n${response.body}";
       }
+      stopwatch.stop();
+      debugPrint("OpenRouter Time: ${stopwatch.elapsedMilliseconds} ms");
 
       final Map<String, dynamic> data = jsonDecode(response.body);
 
@@ -68,7 +125,7 @@ class AIService {
       if (reply == null || reply.isEmpty) {
         return "Sorry, I couldn't generate a response.";
       }
-
+      debugPrint("AI Reply: $reply");
       return reply;
     } on TimeoutException {
       return "The request timed out. Please check your internet connection and try again.";
