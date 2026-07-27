@@ -5,10 +5,12 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 import '../config/api_keys.dart';
 import 'prompt_service.dart';
+import 'user_memory_service.dart';
 
 class AIService {
   AIService();
   final SearchService search = SearchService();
+  final UserMemoryService userMemory = UserMemoryService();
 
   static const String _url = "https://openrouter.ai/api/v1/chat/completions";
 
@@ -78,6 +80,19 @@ Rules:
 - If the search result is insufficient, then use your own knowledge and clearly state that.
 """,
         });
+      }
+
+      final lowerPrompt = prompt.toLowerCase();
+
+      if (lowerPrompt.startsWith("remember ")) {
+        final memory = prompt.substring(9).trim();
+
+        await userMemory.saveMemory(
+          key: DateTime.now().millisecondsSinceEpoch.toString(),
+          value: memory,
+        );
+
+        return "✅ I'll remember that.";
       }
       // Current User Message
       messages.add({"role": "user", "content": prompt});
