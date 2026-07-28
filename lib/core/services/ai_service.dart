@@ -12,7 +12,7 @@ class AIService {
   final SearchService search = SearchService();
   final UserMemoryService userMemory = UserMemoryService();
   Future<String> buildMemoryContext() async {
-    final memories = await userMemory.getAllMemory();
+    final memories = <String, String>{};
 
     if (memories.isEmpty) {
       return "";
@@ -124,7 +124,7 @@ Rules:
       messages.add({"role": "user", "content": prompt});
 
       final stopwatch = Stopwatch()..start();
-
+      final networkTimer = Stopwatch()..start();
       final response = await http
           .post(
             Uri.parse(_url),
@@ -146,7 +146,8 @@ Rules:
             }),
           )
           .timeout(const Duration(seconds: 30));
-
+      networkTimer.stop();
+      debugPrint("NETWORK ONLY: ${networkTimer.elapsedMilliseconds} ms");
       if (response.statusCode != 200) {
         return "❌ API Error (${response.statusCode})\n${response.body}";
       }

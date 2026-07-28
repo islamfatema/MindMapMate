@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
 import '../config/api_keys.dart';
 
 class SearchService {
@@ -22,7 +25,7 @@ class SearchService {
               "search_depth": "basic",
               "topic": "general",
               "max_results": 3,
-              "include_answer": true,
+              "include_answer": false,
             }),
           )
           .timeout(const Duration(seconds: 5));
@@ -36,13 +39,28 @@ class SearchService {
         return "";
       }
 
-      final data = jsonDecode(response.body);
+      final Map<String, dynamic> data =
+          jsonDecode(response.body) as Map<String, dynamic>;
 
-      if (data["answer"] != null &&
-          data["answer"].toString().trim().isNotEmpty) {
-        return data["answer"];
+      final results = data["results"];
+
+      if (results is List && results.isNotEmpty) {
+        final buffer = StringBuffer();
+
+        for (final item in results.take(3)) {
+          if (item is Map<String, dynamic>) {
+            buffer.writeln(item["title"] ?? "");
+            buffer.writeln(item["content"] ?? "");
+            buffer.writeln();
+          }
+        }
+
+        return buffer.toString().trim();
       }
 
+      return "";
+    } on TimeoutException {
+      debugPrint("Search timeout");
       return "";
     } catch (e) {
       debugPrint("Search Error: $e");
