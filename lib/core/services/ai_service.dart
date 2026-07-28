@@ -11,6 +11,23 @@ class AIService {
   AIService();
   final SearchService search = SearchService();
   final UserMemoryService userMemory = UserMemoryService();
+  Future<String> buildMemoryContext() async {
+    final memories = await userMemory.getAllMemory();
+
+    if (memories.isEmpty) {
+      return "";
+    }
+
+    final buffer = StringBuffer();
+
+    buffer.writeln("USER MEMORY:");
+
+    memories.forEach((key, value) {
+      buffer.writeln("- $value");
+    });
+
+    return buffer.toString();
+  }
 
   static const String _url = "https://openrouter.ai/api/v1/chat/completions";
 
@@ -18,13 +35,18 @@ class AIService {
     String prompt, {
     List<Map<String, dynamic>> history = const [],
   }) async {
+    final totalTimer = Stopwatch()..start();
     debugPrint("AI STEP 1");
     try {
       final List<Map<String, dynamic>> messages = [];
 
       // System Prompt
       messages.add({"role": "system", "content": PromptService.systemPrompt});
+      final memoryContext = await buildMemoryContext();
 
+      if (memoryContext.isNotEmpty) {
+        messages.add({"role": "system", "content": memoryContext});
+      }
       // Conversation History
       for (final item in history) {
         messages.add({"role": item["role"], "content": item["text"]});
@@ -57,9 +79,13 @@ class AIService {
       String webResult = "";
 
       if (shouldUseWebSearch(prompt)) {
-        webResult = await search.search(prompt);
-      }
+        final searchTimer = Stopwatch()..start();
 
+        webResult = await search.search(prompt);
+
+        searchTimer.stop();
+        debugPrint("WEB SEARCH TIME: ${searchTimer.elapsedMilliseconds} ms");
+      }
       if (webResult.isNotEmpty) {
         messages.add({
           "role": "system",
@@ -141,6 +167,10 @@ Rules:
         return "Sorry, I couldn't generate a response.";
       }
       debugPrint("AI Reply: $reply");
+
+      totalTimer.stop();
+      debugPrint("TOTAL AI TIME: ${totalTimer.elapsedMilliseconds} ms");
+
       return reply;
     } on TimeoutException {
       return "The request timed out. Please check your internet connection and try again.";

@@ -179,7 +179,12 @@ class _AstraChatScreenState extends State<AstraChatScreen> {
 
       debugPrint("STEP 3");
 
+      final uiWait = Stopwatch()..start();
+
       final reply = await ai.sendMessage(prompt, history: history);
+
+      uiWait.stop();
+      debugPrint("WAIT FOR AI: ${uiWait.elapsedMilliseconds} ms");
 
       debugPrint("STEP 4");
 
@@ -209,7 +214,7 @@ class _AstraChatScreenState extends State<AstraChatScreen> {
       await tts.stop();
 
       if (autoSpeak) {
-        await tts.speak(reply);
+        tts.speak(reply);
       }
 
       scrollToBottom();
