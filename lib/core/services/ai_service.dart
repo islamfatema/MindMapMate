@@ -6,9 +6,20 @@ import 'package:flutter/foundation.dart';
 import '../config/api_keys.dart';
 import 'prompt_service.dart';
 import 'user_memory_service.dart';
+import '../intent/intent_detector.dart';
+import '../intent/planner.dart';
+import '../intent/execution_engine.dart';
+import '../agents/agent_manager.dart';
 
 class AIService {
   AIService();
+  final IntentDetector intentDetector = const IntentDetector();
+
+  final Planner planner = const Planner();
+
+  final ExecutionEngine executionEngine = const ExecutionEngine();
+
+  final AgentManager agentManager = AgentManager();
   final SearchService search = SearchService();
   final UserMemoryService userMemory = UserMemoryService();
   Future<String> buildMemoryContext() async {
@@ -37,6 +48,21 @@ class AIService {
   }) async {
     final totalTimer = Stopwatch()..start();
     debugPrint("AI STEP 1");
+    final intent = intentDetector.detect(prompt);
+
+    debugPrint("Intent: ${intent.type}");
+
+    debugPrint("Entities: ${intent.entities}");
+
+    final plan = planner.createPlan(intent);
+
+    debugPrint("Agent: ${plan.agent}");
+
+    debugPrint("Tool: ${plan.tool}");
+
+    final execution = await executionEngine.execute(plan);
+
+    debugPrint("Execution: $execution");
     try {
       final List<Map<String, dynamic>> messages = [];
 

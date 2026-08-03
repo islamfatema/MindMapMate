@@ -22,7 +22,7 @@ class AstraHero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            "🤖 ASTRA AI",
+            "ASTRA",
             style: TextStyle(
               color: Colors.white,
               fontSize: 34,

@@ -1,36 +1,64 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import '../config/api_keys.dart';
+import 'dart:io';
+import '../providers/openai_image_provider.dart';
+import '../providers/image_provider.dart';
+
+class ImageGenerationRequest {
+  final String prompt;
+  final String? negativePrompt;
+  final File? referenceImage;
+  final double strength;
+  final String aspectRatio;
+
+  const ImageGenerationRequest({
+    required this.prompt,
+    this.negativePrompt,
+    this.referenceImage,
+    this.strength = 0.8,
+    this.aspectRatio = "1:1",
+  });
+}
+
+class ImageGenerationResult {
+  final bool success;
+  final String? imageBase64;
+  final String? error;
+
+  const ImageGenerationResult({
+    required this.success,
+    this.imageBase64,
+    this.error,
+  });
+}
 
 class ImageAIService {
-  static const String apiKey = ApiKeys.openRouterApiKey;
+  final ImageProvider _provider = OpenAIImageProvider();
+  Future<ImageGenerationResult> generateImage(
+    ImageGenerationRequest request,
+  ) async {
+    return _provider.generateImage(request);
+  }
 
-  Future<String?> generateImage(String prompt) async {
-    try {
-      final response = await http.post(
-        Uri.parse("https://api.openai.com/v1/images/generations"),
-        headers: {
-          "Authorization": "Bearer $apiKey",
-          "Content-Type": "application/json",
-        },
-        body: jsonEncode({
-          "model": "gpt-image-1",
-          "prompt": prompt,
-          "size": "1024x1024",
-        }),
-      );
+  Future<ImageGenerationResult> editImage({
+    required File image,
+    required String prompt,
+  }) async {
+    return const ImageGenerationResult(
+      success: false,
+      error: "Image editing not connected yet.",
+    );
+  }
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
+  Future<ImageGenerationResult> removeBackground(File image) async {
+    return const ImageGenerationResult(
+      success: false,
+      error: "Background removal not connected yet.",
+    );
+  }
 
-        if (data["data"] != null && data["data"].isNotEmpty) {
-          return data["data"][0]["url"];
-        }
-      }
-
-      return null;
-    } catch (e) {
-      return null;
-    }
+  Future<ImageGenerationResult> upscale(File image) async {
+    return const ImageGenerationResult(
+      success: false,
+      error: "Upscale not connected yet.",
+    );
   }
 }
