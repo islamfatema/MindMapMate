@@ -16,6 +16,8 @@ class _FaruPixelScreenState extends State<FaruPixelScreen> {
   final TextEditingController _promptController = TextEditingController();
   final ImageAIService _aiService = ImageAIService();
 
+  bool _editMode = false;
+
   bool _loading = false;
   final ImagePicker _picker = ImagePicker();
 
@@ -54,6 +56,35 @@ class _FaruPixelScreenState extends State<FaruPixelScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Row(
+              children: [
+                Expanded(
+                  child: ChoiceChip(
+                    label: const Text("Generate"),
+                    selected: !_editMode,
+                    onSelected: (_) {
+                      setState(() {
+                        _editMode = false;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ChoiceChip(
+                    label: const Text("Edit"),
+                    selected: _editMode,
+                    onSelected: (_) {
+                      setState(() {
+                        _editMode = true;
+                      });
+                    },
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 20),
             const Text(
               "Prompt",
               style: TextStyle(
@@ -70,7 +101,9 @@ class _FaruPixelScreenState extends State<FaruPixelScreen> {
               maxLines: 5,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                hintText: "Describe the image you want...",
+                hintText: _editMode
+                    ? "Describe what you want to edit..."
+                    : "Describe the image you want...",
                 hintStyle: const TextStyle(color: Colors.white54),
                 filled: true,
                 fillColor: const Color(0xff161B2F),
@@ -114,28 +147,40 @@ class _FaruPixelScreenState extends State<FaruPixelScreen> {
                     _loading = true;
                   });
 
-                  final result = await _aiService.generateImage(
-                    ImageGenerationRequest(
+                  ImageGenerationResult result;
+
+                  if (_editMode) {
+                    result = await _aiService.editImage(
+                      image: _referenceImage!,
                       prompt: _promptController.text,
-                      referenceImage: _referenceImage,
-                    ),
-                  );
+                    );
+                  } else {
+                    result = await _aiService.generateImage(
+                      ImageGenerationRequest(
+                        prompt: _promptController.text,
+                        referenceImage: _referenceImage,
+                      ),
+                    );
+                  }
 
                   setState(() {
                     _loading = false;
                   });
 
                   if (!mounted) return;
-                  setState(() {
-                    _generatedImage = base64Decode(result.imageBase64!);
-                  });
-                  if (result.success) {
+
+                  if (result.success && result.imageBase64 != null) {
                     setState(() {
                       _generatedImage = base64Decode(result.imageBase64!);
                     });
+
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text("Image generated successfully"),
+                      SnackBar(
+                        content: Text(
+                          _editMode
+                              ? "Image edited successfully"
+                              : "Image generated successfully",
+                        ),
                       ),
                     );
                   } else {
@@ -146,7 +191,7 @@ class _FaruPixelScreenState extends State<FaruPixelScreen> {
                 },
                 child: _loading
                     ? const CircularProgressIndicator()
-                    : const Text("Generate Image"),
+                    : Text(_editMode ? "Edit Image" : "Generate Image"),
               ),
             ),
 

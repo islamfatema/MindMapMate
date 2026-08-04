@@ -1,5 +1,5 @@
 import 'dart:convert';
-
+import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../services/image_ai_service.dart';
@@ -42,10 +42,37 @@ class OpenAIImageProvider implements ImageProvider {
     required String imagePath,
     required String prompt,
   }) async {
-    return const ImageGenerationResult(
-      success: false,
-      error: "Not implemented yet.",
-    );
+    try {
+      final request = http.MultipartRequest(
+        "POST",
+        Uri.parse("$_baseUrl/api/v1/image/edit"),
+      );
+
+      request.fields["prompt"] = prompt;
+
+      request.files.add(await http.MultipartFile.fromPath("image", imagePath));
+
+      final streamedResponse = await request.send();
+
+      final response = await http.Response.fromStream(streamedResponse);
+
+      if (response.statusCode != 200) {
+        return ImageGenerationResult(
+          success: false,
+          error: "Server Error: ${response.statusCode}",
+        );
+      }
+
+      final data = jsonDecode(response.body);
+
+      return ImageGenerationResult(
+        success: data["success"] ?? false,
+        imageBase64: data["image_base64"],
+        error: data["error"],
+      );
+    } catch (e) {
+      return ImageGenerationResult(success: false, error: e.toString());
+    }
   }
 
   @override

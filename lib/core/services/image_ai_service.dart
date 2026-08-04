@@ -42,10 +42,7 @@ class ImageAIService {
     required File image,
     required String prompt,
   }) async {
-    return const ImageGenerationResult(
-      success: false,
-      error: "Image editing not connected yet.",
-    );
+    return _provider.editImage(imagePath: image.path, prompt: prompt);
   }
 
   Future<ImageGenerationResult> removeBackground(File image) async {
