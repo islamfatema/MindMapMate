@@ -20,23 +20,21 @@ class QuickServices extends StatelessWidget {
 
         const SizedBox(height: 20),
 
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 4,
-          crossAxisSpacing: 15,
-          mainAxisSpacing: 15,
-          childAspectRatio: .95,
-          children: dashboardServices
-              .map(
-                (service) => _ServiceCard(
-                  icon: service.icon,
-                  title: service.title,
-                  color: service.color,
-                  screen: service.screen,
-                ),
-              )
-              .toList(),
+        Wrap(
+          spacing: 15,
+          runSpacing: 15,
+          children: dashboardServices.map((service) {
+            return SizedBox(
+              width: 90,
+              height: 110,
+              child: _ServiceCard(
+                icon: service.icon,
+                title: service.title,
+                color: service.color,
+                screen: service.screen,
+              ),
+            );
+          }).toList(),
         ),
       ],
     );

@@ -3,7 +3,7 @@ import 'package:farunetic/core/services/image_ai_service.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'dart:convert';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 
 class FaruPixelScreen extends StatefulWidget {
   const FaruPixelScreen({super.key});
@@ -51,10 +51,9 @@ class _FaruPixelScreenState extends State<FaruPixelScreen> {
         elevation: 0,
         backgroundColor: Colors.transparent,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
           children: [
             Row(
               children: [
@@ -63,21 +62,17 @@ class _FaruPixelScreenState extends State<FaruPixelScreen> {
                     label: const Text("Generate"),
                     selected: !_editMode,
                     onSelected: (_) {
-                      setState(() {
-                        _editMode = false;
-                      });
+                      setState(() => _editMode = false);
                     },
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: ChoiceChip(
                     label: const Text("Edit"),
                     selected: _editMode,
                     onSelected: (_) {
-                      setState(() {
-                        _editMode = true;
-                      });
+                      setState(() => _editMode = true);
                     },
                   ),
                 ),
@@ -85,6 +80,7 @@ class _FaruPixelScreenState extends State<FaruPixelScreen> {
             ),
 
             const SizedBox(height: 20),
+
             const Text(
               "Prompt",
               style: TextStyle(
@@ -123,15 +119,23 @@ class _FaruPixelScreenState extends State<FaruPixelScreen> {
             ),
 
             if (_referenceImage != null) ...[
-              const SizedBox(height: 15),
+              const SizedBox(height: 20),
 
-              ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: Image.file(
-                  _referenceImage!,
-                  height: 180,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: 700,
+                    maxHeight: 700,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: kIsWeb
+                        ? Image.network(
+                            _referenceImage!.path,
+                            fit: BoxFit.contain,
+                          )
+                        : Image.file(_referenceImage!, fit: BoxFit.contain),
+                  ),
                 ),
               ),
             ],
@@ -150,10 +154,28 @@ class _FaruPixelScreenState extends State<FaruPixelScreen> {
                   ImageGenerationResult result;
 
                   if (_editMode) {
+                    debugPrint("EDIT MODE CLICKED");
+                    if (_editMode && _referenceImage == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            "Please upload a reference image first.",
+                          ),
+                        ),
+                      );
+
+                      setState(() {
+                        _loading = false;
+                      });
+
+                      return;
+                    }
                     result = await _aiService.editImage(
                       image: _referenceImage!,
                       prompt: _promptController.text,
                     );
+                    debugPrint("EDIT RESPONSE: ${result.success}");
+                    debugPrint("EDIT ERROR: ${result.error}");
                   } else {
                     result = await _aiService.generateImage(
                       ImageGenerationRequest(
@@ -173,20 +195,6 @@ class _FaruPixelScreenState extends State<FaruPixelScreen> {
                     setState(() {
                       _generatedImage = base64Decode(result.imageBase64!);
                     });
-
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          _editMode
-                              ? "Image edited successfully"
-                              : "Image generated successfully",
-                        ),
-                      ),
-                    );
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(result.error ?? "Unknown error")),
-                    );
                   }
                 },
                 child: _loading
@@ -208,9 +216,11 @@ class _FaruPixelScreenState extends State<FaruPixelScreen> {
 
             const SizedBox(height: 15),
 
-            Expanded(
+            SizedBox(
+              height: 350,
               child: GridView.builder(
-                itemCount: _generatedImage == null ? 4 : 1,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: _generatedImage == null ? 0 : 1,
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   crossAxisSpacing: 12,
@@ -224,10 +234,9 @@ class _FaruPixelScreenState extends State<FaruPixelScreen> {
                     ),
                     child: _generatedImage == null
                         ? const Center(
-                            child: Icon(
-                              Icons.image_outlined,
-                              color: Colors.white38,
-                              size: 48,
+                            child: Text(
+                              "No image yet",
+                              style: TextStyle(color: Colors.white54),
                             ),
                           )
                         : ClipRRect(

@@ -29,6 +29,7 @@ class DashboardScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(20),
                       child: Column(
                         children: const [
+                          
                           DashboardHeader(),
 
                           SizedBox(height: 25),

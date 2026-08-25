@@ -1,5 +1,4 @@
 import 'package:farunetic/features/faru_motion/faru_motion_screen.dart';
-import 'package:farunetic/features/faru_pixel/faru_pixel_screen.dart';
 import 'package:flutter/material.dart';
 import '../../astra/astra_chat_screen.dart';
 import '../../faru_forge/faru_forge_screen.dart';
@@ -37,7 +36,7 @@ final List<DashboardService> dashboardServices = [
   ),
 
   // IMAGE
-  DashboardService(
+   DashboardService(
     title: "FaruPixel",
     subtitle: "Image Generation",
     icon: Icons.image_rounded,
