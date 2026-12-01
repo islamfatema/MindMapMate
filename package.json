@@ -1,0 +1,22 @@
+{
+  "name": "mindmapmate",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Free mind map and project planner for Android with an AI helper",
+  "author": "Fatema Islam",
+  "scripts": {
+    "start": "python -m http.server 8765 --directory www",
+    "test": "node --test test/core.test.js test/health.test.js",
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/share": "^8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3"
+  }
+}

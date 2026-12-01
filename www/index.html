@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://text.pollinations.ai https://photon.komoot.io https://api.open-meteo.com; object-src 'none'; base-uri 'none'">
+  <meta name="theme-color" content="#060913">
+  <meta name="description" content="MindMapMate: a free mind map and project planner with an AI helper. No account, no ads.">
+  <title>MindMapMate</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app"></div>
+  <div id="layers"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>MindMapMate needs JavaScript to run.</noscript>
+  <script src="core.js"></script>
+  <script src="health.js"></script>
+  <script src="app.js"></script>
+  <script src="healthui.js"></script>
+</body>
+</html>

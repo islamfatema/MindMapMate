@@ -1,0 +1,7 @@
+{
+  "appId": "com.fateai.mindmapmate",
+  "appName": "MindMapMate",
+  "webDir": "www",
+  "backgroundColor": "#060913",
+  "loggingBehavior": "debug"
+}

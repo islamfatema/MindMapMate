@@ -1,9 +1,0 @@
-import 'agent_type.dart';
-
-abstract class Agent {
-  AgentType get type;
-
-  String get name;
-
-  Future<String> execute(Map<String, dynamic> context);
-}
