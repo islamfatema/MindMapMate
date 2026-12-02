@@ -36,6 +36,11 @@
     .en { color: var(--muted); font-size: 15px; }
     footer { margin-top: 36px; text-align: center; color: var(--muted); font-size: 14px; }
     a { color: var(--accent); }
+    .warn { background: #3b2a06; border: 1px solid #f59e0b; border-radius: 16px; padding: 16px; margin-top: 22px; }
+    .warn .en { display: block; margin-top: 10px; }
+    .dl.alt { background: #f59e0b; box-shadow: none; margin: 14px 0 0; }
+    .ok { color: #34d399; font-size: 15px; margin-top: 8px; }
+    .ios { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-top: 22px; }
   </style>
 </head>
 <body>
@@ -48,7 +53,14 @@
     </div>
   </header>
 
-  <a class="dl" href="https://github.com/islamfatema/MindMapMate/releases/latest/download/MindMapMate.apk">⬇️ ডাউনলোড করুন (Download)</a>
+  <div id="inapp" class="warn" hidden>
+    <b>আপনি Facebook-এর ভেতর থেকে খুলেছেন।</b> এখান থেকে অ্যাপ ডাউনলোড হয় না।
+    নিচের বাটনে চেপে Chrome-এ খুলুন, তারপর সেখানে ডাউনলোড চাপুন।
+    <a id="chrome" class="dl alt" href="https://islamfatema.github.io/MindMapMate/">🌐 Chrome-এ খুলুন (Open in Chrome)</a>
+    <span class="en">বাটন কাজ না করলে উপরের ⋮ বা ••• চেপে <b>Open in browser</b> দিন।</span>
+  </div>
+  <a id="dl" class="dl" href="https://github.com/islamfatema/MindMapMate/releases/latest/download/MindMapMate.apk">⬇️ ডাউনলোড করুন (Download)</a>
+  <p id="started" class="note ok" hidden>✅ ডাউনলোড শুরু হয়েছে। নোটিফিকেশন বা Downloads ফোল্ডারে MindMapMate.apk খুলুন।</p>
   <p class="note">Android 7 বা নতুন ফোনে চলে · 3.5 MB</p>
 
   <div class="shots">
@@ -82,5 +94,28 @@
     বানিয়েছেন Fatema Islam · <a href="https://github.com/islamfatema/MindMapMate">Source code</a>
   </footer>
 </main>
+<script>
+  (function () {
+    var ua = navigator.userAgent || '';
+    var android = /Android/i.test(ua);
+    /* Facebook, Messenger, Instagram and similar in-app browsers cannot download app files. */
+    var inApp = /FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|Line\/|MicroMessenger|; wv\)/i.test(ua);
+    if (inApp && android) {
+      document.getElementById('inapp').hidden = false;
+      document.getElementById('dl').style.opacity = '.55';
+      /* Asks Android to open this page in Chrome; falls back to the normal page in other browsers. */
+      document.getElementById('chrome').href = 'intent://islamfatema.github.io/MindMapMate/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent('https://islamfatema.github.io/MindMapMate/') + ';end';
+    }
+    if (!android && /iPhone|iPad|iPod/i.test(ua)) {
+      var b = document.getElementById('dl');
+      b.removeAttribute('href');
+      b.textContent = '📱 এটা Android অ্যাপ, iPhone-এ চলে না';
+      b.style.opacity = '.6';
+    }
+    document.getElementById('dl').addEventListener('click', function () {
+      if (this.getAttribute('href')) setTimeout(function () { document.getElementById('started').hidden = false; }, 800);
+    });
+  })();
+</script>
 </body>
 </html>
