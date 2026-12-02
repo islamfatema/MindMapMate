@@ -4,6 +4,8 @@ A free mind map, project planner, directions helper and step counter for Android
 
 **[⬇️ Download the Android app](https://github.com/islamfatema/MindMapMate/releases/latest/download/MindMapMate.apk)** (3.5 MB, Android 7 or newer)
 
+**[🌐 Open in the browser](https://islamfatema.github.io/MindMapMate/)** for iPhone, iPad and computers. On iPhone, tap Share, then **Add to Home Screen**. The step counter and the home screen widget need the Android app.
+
 <p>
   <img src="docs/map.png" width="30%" alt="Mind map of a healthy morning routine created by AI">
   <img src="docs/list.png" width="30%" alt="The same map as a checklist">
