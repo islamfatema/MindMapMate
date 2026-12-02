@@ -39,7 +39,7 @@ If you have the old 1.0 version, uninstall it first. It was signed with a differ
 **Steps**
 - Step counter using the phone's step sensor, with estimated calories and distance. It keeps counting with the screen locked
 
-Weather shows on the home screen by itself after you allow approximate location once.
+Weather shows in the app by itself after you allow approximate location once. Add the **MindMapMate weather widget** to your phone's home screen to see it all the time: it refreshes about every 30 minutes, and a tap updates it to where you are now.
 
 Everything except AI, address suggestions and weather works offline.
 

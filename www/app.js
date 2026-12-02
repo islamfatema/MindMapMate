@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.MMCore;
-  const VERSION = '2.3.0';
+  const VERSION = '2.4.0';
   const REPO = 'https://github.com/islamfatema/MindMapMate';
   const $app = document.getElementById('app');
   const $layers = document.getElementById('layers');
@@ -363,6 +363,8 @@
     tick();
     clock = setInterval(tick, 5000);
     const weather = h('button', { onclick: () => getWeather(weather, false) }, (settings.wx && settings.wx.text) || '🌤️ Weather');
+    const pin = h('button', { hidden: true, onclick: pinWidget }, '📌 Weather on home screen');
+    if (native && plugins.Place && plugins.Place.widgetState) plugins.Place.widgetState().then((w) => { pin.hidden = w.added || !w.canPin; }).catch(() => {});
     const grid = h('div', { class: 'maps' });
     const search = h('input', { type: 'search', placeholder: '🔍 Search all maps', 'aria-label': 'Search all maps', oninput: () => fill() });
     let maps = [];
@@ -385,7 +387,7 @@
         h('button', { class: 'icon', 'aria-label': 'AI chat', onclick: chat }, '🤖'),
         h('button', { class: 'icon', 'aria-label': 'Settings', onclick: showSettings }, '⚙️')),
       h('div', { class: 'home' }, h('div', { class: 'inner' },
-        h('div', { class: 'widgets' }, now, weather),
+        h('div', { class: 'widgets' }, now, weather, pin),
         h('div', { class: 'actions' },
           h('button', { class: 'primary', onclick: newMap }, '➕ New map'),
           h('button', { onclick: () => aiNewMap() }, '✨ AI mind map'),
@@ -439,7 +441,8 @@
   }
   async function getWeather(btn, auto) {
     const w = settings.wx;
-    if (auto && w && Date.now() - w.t < 20 * 60000) { btn.textContent = w.text; return; }
+    /* On the web a fresh reading is reused; on Android it is refreshed quietly so the home screen widget follows you. */
+    if (auto && w && Date.now() - w.t < 20 * 60000 && !native) { btn.textContent = w.text; return; }
     if (auto && w) btn.textContent = w.text;
     /* Ask for permission by itself only the first time; later a tap asks again. */
     const ask = !auto || !settings.wxAsked;
@@ -460,6 +463,7 @@
       const place = pr ? pr.city || pr.town || pr.village || pr.district || pr.county || pr.state || '' : '';
       const text = `${WX[wx.current.weather_code] || '🌡️'} ${Math.round(c)}°C / ${Math.round(c * 9 / 5 + 32)}°F` + (place ? ' · ' + place : '');
       settings.wx = { text, t: Date.now() };
+      if (native && plugins.Place && plugins.Place.widget) plugins.Place.widget({ temp: c, code: wx.current.weather_code, name: place }).catch(() => {});
       saveSettings();
       if (btn.isConnected) btn.textContent = text;
     } catch (e) {
@@ -471,11 +475,20 @@
       if (!auto && m === 'denied') toast('Allow location for MindMapMate in the phone settings to see the weather');
     }
   }
+  async function pinWidget() {
+    try {
+      const r = await plugins.Place.pinWidget();
+      if (!r.asked) throw new Error('no');
+      toast('Tap “Add” to put the weather on your home screen');
+      setTimeout(() => { if (!map && !inHealth && !open.length) showHome(); }, 5000);
+    } catch (e) { toast('Hold an empty spot on your home screen, tap Widgets, then find MindMapMate'); }
+  }
   function showSettings() {
     const th = h('select', { onchange: () => { settings.theme = th.value; saveSettings(); applyTheme(); } },
       ...[['dark', '🌌 Dark'], ['light', '☀️ Light'], ['neon', '⚡ Neon']].map(([v, l]) => h('option', { value: v, selected: (settings.theme || 'dark') === v }, l)));
     sheet('Settings', h('div', { class: 'menu' },
       h('label', { class: 'f' }, 'Theme'), th,
+      native && plugins.Place && plugins.Place.pinWidget ? h('button', { onclick: pinWidget }, '📌 Put the weather on my home screen') : null,
       h('label', { class: 'f' }, 'Your data'),
       h('button', { onclick: backupAll }, '💾 Back up maps and steps'),
       h('button', { onclick: () => { open.slice().forEach((o) => o.close()); importFile(); } }, '📂 Import a backup'),

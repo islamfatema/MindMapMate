@@ -1,7 +1,10 @@
 package com.fateai.mindmapmate;
 
 import android.Manifest;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.location.Location;
 import android.location.LocationManager;
 import android.os.Build;
@@ -121,9 +124,43 @@ public class PlacePlugin extends Plugin {
 
     /** About 1 km precision is plenty for weather and keeps the exact position private. */
     private void send(PluginCall call, Location l) {
+        double lat = Math.round(l.getLatitude() * 100) / 100.0, lon = Math.round(l.getLongitude() * 100) / 100.0;
+        WeatherWidget.prefs(getContext()).edit().putFloat("lat", (float) lat).putFloat("lon", (float) lon).apply();
         JSObject o = new JSObject();
-        o.put("lat", Math.round(l.getLatitude() * 100) / 100.0);
-        o.put("lon", Math.round(l.getLongitude() * 100) / 100.0);
+        o.put("lat", lat);
+        o.put("lon", lon);
         call.resolve(o);
+    }
+
+    @PluginMethod
+    public void widgetState(PluginCall call) {
+        AppWidgetManager m = AppWidgetManager.getInstance(getContext());
+        JSObject o = new JSObject();
+        o.put("added", m.getAppWidgetIds(new ComponentName(getContext(), WeatherWidget.class)).length > 0);
+        o.put("canPin", Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && m.isRequestPinAppWidgetSupported());
+        call.resolve(o);
+    }
+
+    /** Shows Android's own "Add to home screen" dialog for the weather widget. */
+    @PluginMethod
+    public void pinWidget(PluginCall call) {
+        AppWidgetManager m = AppWidgetManager.getInstance(getContext());
+        boolean ok = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && m.isRequestPinAppWidgetSupported()
+            && m.requestPinAppWidget(new ComponentName(getContext(), WeatherWidget.class), null, null);
+        JSObject o = new JSObject();
+        o.put("asked", ok);
+        call.resolve(o);
+    }
+
+    /** The app found the weather and the town name: show them on the home screen widget straight away. */
+    @PluginMethod
+    public void widget(PluginCall call) {
+        Double t = call.getDouble("temp");
+        Integer code = call.getInt("code");
+        SharedPreferences.Editor e = WeatherWidget.prefs(getContext()).edit().putString("name", call.getString("name", ""));
+        if (t != null && code != null) e.putFloat("temp", t.floatValue()).putInt("code", code).putLong("time", System.currentTimeMillis());
+        e.apply();
+        WeatherWidget.draw(getContext());
+        call.resolve();
     }
 }

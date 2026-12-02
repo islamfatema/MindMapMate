@@ -4,4 +4,5 @@
     <string name="title_activity_main">MindMapMate</string>
     <string name="package_name">com.fateai.mindmapmate</string>
     <string name="custom_url_scheme">com.fateai.mindmapmate</string>
+    <string name="widget_description">Weather where you last opened MindMapMate. Updates every 30 minutes.</string>
 </resources>
