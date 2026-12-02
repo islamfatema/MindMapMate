@@ -1,13 +1,13 @@
 # MindMapMate 🧠💼
 
-A free mind map, project planner and health log for Android. No account, no ads, no tracking.
+A free mind map, project planner, directions helper and step counter for Android. No account, no ads, no tracking.
 
 **[⬇️ Download the Android app](https://github.com/islamfatema/MindMapMate/releases/latest/download/MindMapMate.apk)** (3.5 MB, Android 7 or newer)
 
 <p>
   <img src="docs/map.png" width="30%" alt="Mind map of a healthy morning routine created by AI">
   <img src="docs/list.png" width="30%" alt="The same map as a checklist">
-  <img src="docs/health.png" width="30%" alt="Health screen with steps and blood pressure log">
+  <img src="docs/steps.png" width="30%" alt="Step counter with calories and distance">
 </p>
 
 ## Install
@@ -36,20 +36,18 @@ If you have the old 1.0 version, uninstall it first. It was signed with a differ
 - Type or say any address, in any country, and get the route by walking, bus or train, car or bike
 - Opens Google Maps from where you are. Contacts and ideas with an address have a Directions button too
 
-**Health**
+**Steps**
 - Step counter using the phone's step sensor, with estimated calories and distance. It keeps counting with the screen locked
-- Logbook for blood pressure and blood sugar, with charts and a CSV report for your doctor
-- The app does **not** measure blood pressure or blood sugar. A phone has no sensor for that. Type in readings from a real machine. This is not a medical device.
 
 Everything except AI, address suggestions and weather works offline.
 
 ## Privacy
 
-Maps and health data stay on the phone, apart from Android's own device backup if you have it turned on. These services are contacted only when you use the feature:
+Maps and step data stay on the phone, apart from Android's own device backup if you have it turned on. These services are contacted only when you use the feature:
 
 | Feature | Service | What is sent |
 | --- | --- | --- |
-| AI | Pollinations.ai | What you type, and map titles when you ask for ideas. Never contacts, notes, photos or health data. |
+| AI | Pollinations.ai | What you type, and map titles when you ask for ideas. Never contacts, notes, photos or step data. |
 | Address suggestions | Photon by Komoot | The address you are typing |
 | Weather | Open-Meteo | Location rounded to about 1 km |
 | Directions | Google Maps | The address you chose, when you tap a travel mode |

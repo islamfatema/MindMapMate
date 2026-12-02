@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.MMCore;
-  const VERSION = '2.1.0';
+  const VERSION = '2.2.0';
   const REPO = 'https://github.com/islamfatema/MindMapMate';
   const $app = document.getElementById('app');
   const $layers = document.getElementById('layers');
@@ -82,7 +82,7 @@
       body, foot || null);
     body.classList.add('body');
     if (foot) foot.classList.add('foot');
-    const layer = h('div', { class: 'layer', onclick: (e) => { if (e.target === layer) requestClose(); } }, s);
+    const layer = h('div', { class: 'layer', onclick: (e) => { if (e.target === layer && !(opts && opts.modal)) requestClose(); } }, s);
     const o = { layer, close() {
       const i = open.indexOf(o);
       if (i < 0) return;
@@ -233,14 +233,18 @@
     return ok;
   }
   function busy(text) {
-    const p = h('p', { class: 'fine' }, 'This usually takes 5 to 20 seconds.');
-    const s = sheet(text, h('div', {}, p));
+    const p = h('p', { class: 'fine' }, 'This usually takes 5 to 20 seconds. Please keep the app open.');
+    const s = sheet(text, h('div', {}, p), h('div', {}, h('button', { onclick: () => s.close() }, 'Cancel')), { modal: true });
     s.ui = { status: (t) => { p.textContent = t; }, alive: () => open.includes(s) };
     return s;
   }
-  async function aiNewMap() {
+  function aiFailed(msg, retry) {
+    const s = sheet('AI did not answer', h('div', {}, h('p', {}, msg), h('p', { class: 'fine' }, 'The free AI is shared by many people. Waiting a minute usually helps.' + (/Paste a list/.test(msg) ? '' : ' You can also use “Paste a list”.'))),
+      h('div', {}, h('button', { onclick: () => s.close() }, 'Close'), h('button', { class: 'primary', onclick: () => { s.close(); retry(); } }, 'Try again')));
+  }
+  async function aiNewMap(again) {
     if (!(await aiAllowed())) return;
-    const topic = await ask('AI mind map', '', { placeholder: 'e.g. Start a home bakery', hint: 'Write any topic, in any language.', ok: 'Create' });
+    const topic = typeof again === 'string' ? again : await ask('AI mind map', '', { placeholder: 'e.g. Start a home bakery', hint: 'Write any topic, in any language.', ok: 'Create' });
     if (!topic) return;
     const b = busy('✨ AI is drawing your map…');
     try {
@@ -249,11 +253,11 @@
       const j = C.extractJSON(txt);
       const items = Array.isArray(j) ? j : (j && j.children) || C.parseOutline(txt);
       const m = portrait(C.createMap(C.clean(j && j.title, 200) || topic));
-      if (!C.addTree(m, m.root, items)) throw new Error('The AI answer could not be used. Please try again.');
+      if (!C.addTree(m, m.root, items)) throw new Error('The AI answer could not be used.');
       await dbPut(m);
       b.close();
       openMap(m.id);
-    } catch (e) { if (open.includes(b)) { b.close(); toast(e.message); } }
+    } catch (e) { if (open.includes(b)) { b.close(); aiFailed(e.message, () => aiNewMap(topic)); } }
   }
   async function aiExpand(id) {
     if (!(await aiAllowed())) return;
@@ -273,8 +277,9 @@
       let added = 0;
       change(() => { added = C.addTree(m, id, items); });
       b.close();
-      toast(added ? added + ' ideas added' : 'The AI answer could not be used. Please try again.');
-    } catch (e) { if (open.includes(b)) { b.close(); toast(e.message); } }
+      if (added) toast(added + ' ideas added');
+      else aiFailed('The AI answer could not be used.', () => aiExpand(id));
+    } catch (e) { if (open.includes(b)) { b.close(); aiFailed(e.message, () => aiExpand(id)); } }
   }
   async function pasteList() {
     const v = await ask('Paste a list', '', { multi: true, placeholder: 'My topic\n- First idea\n  - Detail\n- Second idea', hint: 'Paste a bulleted list from your notes, ChatGPT, Claude or Gemini. It becomes a mind map.', ok: 'Create', max: 20000 });
@@ -383,11 +388,11 @@
         h('div', { class: 'widgets' }, now, weather),
         h('div', { class: 'actions' },
           h('button', { class: 'primary', onclick: newMap }, '➕ New map'),
-          h('button', { onclick: aiNewMap }, '✨ AI mind map'),
+          h('button', { onclick: () => aiNewMap() }, '✨ AI mind map'),
           h('button', { onclick: pasteList }, '📋 Paste a list'),
           h('button', { onclick: importFile }, '📂 Import')),
-        h('button', { class: 'wide', onclick: () => directions(settings.lastPlace || '') }, '🧭 Directions: walk, bus or car'),
-        h('button', { class: 'wide', onclick: showHealth }, '❤️ Health: steps, calories, BP and sugar log'),
+        h('button', { class: 'wide', onclick: () => directions('') }, '🧭 Directions: walk, bus or car'),
+        h('button', { class: 'wide', onclick: showHealth }, '👟 Steps and calories'),
         h('h2', {}, 'Templates'),
         h('div', { class: 'chips' }, C.TEMPLATES.map((t) => h('button', { onclick: async () => { const m = portrait(C.fromTemplate(t)); if (await put(m)) openMap(m.id); } }, t.icon + ' ' + t.name))),
         h('h2', {}, 'My maps'), search, h('div', { style: 'height:12px' }), grid,
@@ -441,9 +446,9 @@
     sheet('Settings', h('div', { class: 'menu' },
       h('label', { class: 'f' }, 'Theme'), th,
       h('label', { class: 'f' }, 'Your data'),
-      h('button', { onclick: backupAll }, '💾 Back up maps and health log'),
+      h('button', { onclick: backupAll }, '💾 Back up maps and steps'),
       h('button', { onclick: () => { open.slice().forEach((o) => o.close()); importFile(); } }, '📂 Import a backup'),
-      h('p', { class: 'fine' }, 'Maps and health data are saved only on this device. Make a backup before you uninstall the app or clear its data.'),
+      h('p', { class: 'fine' }, 'Maps and steps are saved only on this device. Make a backup before you uninstall the app or clear its data.'),
       h('label', { class: 'f' }, 'Privacy'),
       h('p', { class: 'fine' }, 'No account, no ads, no tracking. Internet is used only for AI (Pollinations.ai), address suggestions (Photon by Komoot) and weather (Open-Meteo), and only when you use them.'),
       h('label', { class: 'f' }, 'About'),
@@ -705,8 +710,10 @@
       a.click();
       a.remove();
     };
+    const last = !dest && settings.lastPlace ? settings.lastPlace : '';
     sheet('🧭 Directions', h('div', {},
       h('label', { class: 'f' }, 'Where to?'), inp, sug,
+      last ? h('button', { class: 'chip', onclick: (e) => { inp.value = last; e.currentTarget.remove(); } }, '🕘 ' + last) : null,
       h('div', { class: 'modes' },
         h('button', { onclick: () => go('walk') }, h('span', {}, '🚶'), 'Walk'),
         h('button', { onclick: () => go('bus') }, h('span', {}, '🚌'), 'Bus / train'),
