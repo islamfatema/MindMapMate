@@ -123,3 +123,5 @@ textarea { resize: vertical; min-height: 96px; }
 .week i { display: block; background: var(--accent); border-radius: 6px 6px 2px 2px; }
 .week small { display: block; }
 .chart { width: 100%; height: 110px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 4px; }
+.live { margin: 12px 0 0; padding: 12px; border: 1px solid #34d399; border-radius: 12px; font-weight: 600; }
+.panel > button.small { font-size: 13px; min-height: 40px; padding: 4px; color: var(--muted); }

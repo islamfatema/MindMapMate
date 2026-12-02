@@ -15,35 +15,31 @@
   }
   const hasSensor = () => native && plugins.Steps;
 
+  function take(st) {
+    counting = !!st.on;
+    H.takeDays(s, st.days);
+    save();
+    if (ui && ui.today.isConnected) drawToday();
+  }
   async function startCounting(ask) {
-    if (!hasSensor() || counting) return;
+    if (!hasSensor()) return;
     try {
-      const a = await plugins.Steps.isAvailable();
-      if (!a.available) { if (ask) toast('This phone has no step sensor'); return; }
-      let p = await plugins.Steps.checkPermissions();
-      if (p.activity !== 'granted') {
-        if (!ask) return;
-        p = await plugins.Steps.requestPermissions();
-        if (p.activity !== 'granted') { toast('Please allow “Physical activity” in the phone settings to count steps'); return; }
-      }
-      if (!listener) listener = await plugins.Steps.addListener('steps', (e) => {
-        H.addCounter(s, e.count, e.bootTime, Date.now());
-        save();
-        if (ui && ui.today.isConnected) drawToday();
-      });
-      await plugins.Steps.start();
-      counting = true;
-      try { localStorage.setItem('mm-steps-on', '1'); } catch (e) { /* ignore */ }
-      if (ui && ui.today.isConnected) drawToday();
-    } catch (e) { if (ask) toast('Could not start the step counter'); }
+      const st = await plugins.Steps.getState();
+      if (!st.available) { if (ask) toast('This phone has no step sensor'); return; }
+      if (!listener) listener = await plugins.Steps.addListener('steps', take);
+      if (!ask && !st.on) { take(st); return; }
+      take(await plugins.Steps.start({ ask }));
+      if (ask) plugins.Steps.askNotifications().catch(() => {});
+    } catch (e) {
+      if (ask) toast(/denied/.test(String(e && e.message)) ? 'Please allow “Physical activity” for MindMapMate in the phone settings' : 'Could not start the step counter');
+    }
   }
   async function stopCounting() {
-    counting = false;
-    try { localStorage.removeItem('mm-steps-on'); await plugins.Steps.stop(); } catch (e) { /* ignore */ }
-    s.last = null;
-    save();
-    drawToday();
+    if (!(await confirmBox('Stop counting?', 'Steps you walk after this will not be counted. The steps so far stay saved.', 'Stop'))) return;
+    try { take(await plugins.Steps.stop()); } catch (e) { toast('Could not stop the step counter'); }
   }
+  /* Pick up steps walked while the app was in the background. */
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && counting) startCounting(false); });
 
   function drawToday() {
     const p = s.profile;
@@ -64,9 +60,10 @@
           h('small', {}, d.steps >= 1000 ? (d.steps / 1000).toFixed(1) + 'k' : String(d.steps)),
           h('small', {}, new Date(d.day + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' }))))),
       hasSensor()
-        ? (counting ? h('button', { onclick: stopCounting }, '⏸ Stop counting') : h('button', { class: 'primary', onclick: () => startCounting(true) }, '👟 Start counting my steps'))
+        ? (counting ? h('p', { class: 'live' }, '🟢 Counting now. It continues when the screen is locked.') : h('button', { class: 'primary', onclick: () => startCounting(true) }, '👟 Start counting my steps'))
         : h('p', { class: 'fine' }, 'Step counting works in the Android app.'),
-      h('p', { class: 'fine' }, (counting ? 'Counting. Put the phone in your pocket and walk. ' : '') + 'Calories and distance are estimates from your steps, height and weight.'));
+      h('p', { class: 'fine' }, (counting ? 'Walk at least 10 steps with the phone. The sensor may wait a few seconds before it shows them. ' : '') + 'Calories and distance are estimates from your steps, height and weight.'),
+      ...(counting ? [h('button', { class: 'small', onclick: stopCounting }, 'Stop counting')] : []));
   }
 
   function chart(list, series) {
@@ -196,5 +193,5 @@
   }
 
   window.MMHealth = { show, data: () => ({ days: s.days, profile: s.profile, readings: s.readings }), hasData: () => s.readings.length > 0 || Object.values(s.days).some(Boolean), importData: (x) => { s = H.merge(s, x); save(); } };
-  try { if (localStorage.getItem('mm-steps-on')) startCounting(false); } catch (e) { /* ignore */ }
+  startCounting(false);
 })();

@@ -33,7 +33,7 @@ If you have the old 1.0 version, uninstall it first. It was signed with a differ
 - Without AI, paste any bulleted list and it becomes a map
 
 **Health**
-- Step counter using the phone's step sensor, with estimated calories and distance
+- Step counter using the phone's step sensor, with estimated calories and distance. It keeps counting with the screen locked
 - Logbook for blood pressure and blood sugar, with charts and a CSV report for your doctor
 - The app does **not** measure blood pressure or blood sugar. A phone has no sensor for that. Type in readings from a real machine. This is not a medical device.
 

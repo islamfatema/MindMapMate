@@ -3,20 +3,11 @@ const assert = require('node:assert');
 const H = require('../www/health.js');
 const at = (s) => new Date(s).getTime();
 
-test('step counter: first reading, walking, restart, midnight', () => {
+test('service counts are merged and checked', () => {
   const s = H.empty();
-  assert.equal(H.addCounter(s, 5000, 0, at('2026-12-01T08:00')), 0, 'old steps are not claimed');
-  assert.equal(H.addCounter(s, 5200, 0, at('2026-12-01T09:00')), 200);
-  assert.equal(H.addCounter(s, 30, at('2026-12-01T09:30'), at('2026-12-01T10:00')), 30, 'after restart');
-  assert.equal(H.addCounter(s, 900, at('2026-12-01T09:30'), at('2026-12-02T07:00')), 0, 'gap over midnight');
-  assert.equal(H.addCounter(s, 950, at('2026-12-01T09:30'), at('2026-12-02T07:10')), 50);
-  assert.deepEqual(s.days, { '2026-12-01': 230, '2026-12-02': 50 });
-});
-
-test('impossible jumps are ignored', () => {
-  const s = H.empty();
-  H.addCounter(s, 10, 0, at('2026-12-01T08:00'));
-  assert.equal(H.addCounter(s, 9e6, 0, at('2026-12-01T08:01')), 0);
+  H.takeDays(s, { '2026-12-01': 120, x: 5, '2026-12-02': 'bad' });
+  H.takeDays(s, { '2026-12-01': 100 });
+  assert.deepEqual(s.days, { '2026-12-01': 120 });
 });
 
 test('calories are plausible', () => {

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.MMCore;
-  const VERSION = '2.0.0';
+  const VERSION = '2.0.1';
   const REPO = 'https://github.com/islamfatema/MindMapMate';
   const $app = document.getElementById('app');
   const $layers = document.getElementById('layers');
@@ -654,7 +654,7 @@
     walk(map.root, 0);
     const chip = (t) => h('span', {}, t);
     ui.list.replaceChildren(h('div', { class: 'inner' },
-      h('div', { class: 'summary' }, chip('🧠 ' + s.nodes + ' ideas'), chip('✅ ' + s.done + ' done'), s.budget ? chip('💰 ' + C.money(s.budget)) : null, s.high ? chip('🔴 ' + s.high + ' high priority') : null, s.overdue ? chip('⏰ ' + s.overdue + ' overdue') : null), rows));
+      h('div', { class: 'summary' }, chip('🧠 ' + s.nodes + (s.nodes === 1 ? ' idea' : ' ideas')), chip('✅ ' + s.done + ' done'), s.budget ? chip('💰 ' + C.money(s.budget)) : null, s.high ? chip('🔴 ' + s.high + ' high priority') : null, s.overdue ? chip('⏰ ' + s.overdue + ' overdue') : null), rows));
     ui.list.scrollTop = keep;
   }
 

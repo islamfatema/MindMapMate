@@ -12,25 +12,14 @@
     const d = new Date(t);
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   };
-  const empty = () => ({ days: {}, last: null, profile: { kg: 70, cm: 165, goal: 8000, units: 'us', sugar: 'mg' }, readings: [] });
+  const empty = () => ({ days: {}, profile: { kg: 70, cm: 165, goal: 8000, units: 'us', sugar: 'mg' }, readings: [] });
   const num = (v, lo, hi) => { const n = Number(v); return v !== '' && v != null && Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 
-  /* The phone's sensor reports steps since the last restart. Adds the difference to today.
-     A gap that crosses midnight is dropped, because nobody knows which day those steps belong to. */
-  function addCounter(s, count, bootTime, now) {
-    const l = s.last;
-    const today = day(now);
-    let delta = 0;
-    if (l && day(l.t) === today && now >= l.t) {
-      const restarted = Math.abs(bootTime - l.boot) > 120000 || count < l.count;
-      delta = restarted ? count : count - l.count;
+  /* The Android step service owns the counts. Never lower a day, since an imported backup may hold more. */
+  function takeDays(s, days) {
+    for (const [k, v] of Object.entries(days || {})) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && num(v, 0, 500000) != null) s.days[k] = Math.max(s.days[k] || 0, Math.round(Number(v)));
     }
-    if (delta < 0 || delta > 100000) delta = 0;
-    s.days[today] = (s.days[today] || 0) + delta;
-    s.last = { count, boot: bootTime, t: now };
-    const keep = Object.keys(s.days).sort().slice(-400);
-    if (keep.length < Object.keys(s.days).length) s.days = Object.fromEntries(keep.map((k) => [k, s.days[k]]));
-    return delta;
   }
 
   /* Estimates: stride is about 41.4% of height; walking burns about 0.73 kcal per kg per km. */
@@ -106,8 +95,6 @@
     s.profile.goal = num(p.goal, 500, 100000) || 8000;
     if (p.units === 'metric') s.profile.units = 'metric';
     if (p.sugar === 'mmol') s.profile.sugar = 'mmol';
-    const l = x.last;
-    if (l && Number.isFinite(l.count) && Number.isFinite(l.boot) && Number.isFinite(l.t)) s.last = { count: l.count, boot: l.boot, t: l.t };
     for (const r of Array.isArray(x.readings) ? x.readings.slice(-5000) : []) {
       if (!r || !Number.isFinite(r.t)) continue;
       try { s.readings.push(r.type === 'bp' ? makeBP(r.sys, r.dia, r.pulse || '', r.t) : makeSugar(r.mg, 'mg', r.when, r.t)); } catch (e) { /* skip bad row */ }
@@ -125,5 +112,5 @@
     return s;
   }
 
-  return { day, empty, addCounter, km, kcal, lastDays, bpLevel, sugarLevel, makeBP, makeSugar, showSugar, toCSV, sanitize, merge };
+  return { day, empty, takeDays, km, kcal, lastDays, bpLevel, sugarLevel, makeBP, makeSugar, showSugar, toCSV, sanitize, merge };
 });

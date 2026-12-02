@@ -2,12 +2,12 @@ package com.fateai.mindmapmate;
 
 import android.Manifest;
 import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.hardware.Sensor;
-import android.hardware.SensorEvent;
-import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.os.Build;
-import android.os.SystemClock;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -16,23 +16,24 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.util.Map;
 
-/** Reports the phone's built-in step counter (steps since the last restart) to the web app. */
+/** Connects the web app to {@link StepService}. */
 @CapacitorPlugin(
     name = "Steps",
-    permissions = { @Permission(alias = "activity", strings = { Manifest.permission.ACTIVITY_RECOGNITION }) }
+    permissions = {
+        @Permission(alias = "activity", strings = { Manifest.permission.ACTIVITY_RECOGNITION }),
+        @Permission(alias = "notify", strings = { Manifest.permission.POST_NOTIFICATIONS })
+    }
 )
-public class StepsPlugin extends Plugin implements SensorEventListener {
+public class StepsPlugin extends Plugin {
 
-    private SensorManager manager;
-    private Sensor sensor;
-    private boolean wanted = false;
-    private boolean registered = false;
+    private StepService.Listener mine;
 
     @Override
     public void load() {
-        manager = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
-        sensor = manager == null ? null : manager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+        mine = () -> notifyListeners("steps", state());
+        StepService.listener = mine;
     }
 
     /** The permission exists only on Android 10 and newer; older phones need none. */
@@ -40,84 +41,70 @@ public class StepsPlugin extends Plugin implements SensorEventListener {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || getPermissionState("activity") == PermissionState.GRANTED;
     }
 
-    private JSObject permissionResult() {
+    private JSObject state() {
+        SharedPreferences p = StepService.prefs(getContext());
+        JSObject days = new JSObject();
+        for (Map.Entry<String, ?> e : p.getAll().entrySet()) {
+            if (e.getKey().startsWith(StepService.DAY_PREFIX)) days.put(e.getKey().substring(StepService.DAY_PREFIX.length()), e.getValue());
+        }
+        SensorManager m = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
         JSObject o = new JSObject();
-        o.put("activity", allowed() ? "granted" : getPermissionState("activity").toString());
+        o.put("days", days);
+        o.put("on", p.getBoolean("on", false) && allowed());
+        o.put("available", m != null && m.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null);
         return o;
     }
 
     @PluginMethod
-    public void isAvailable(PluginCall call) {
-        JSObject o = new JSObject();
-        o.put("available", sensor != null);
-        call.resolve(o);
+    public void getState(PluginCall call) {
+        call.resolve(state());
     }
 
-    @Override
+    /** Asks for the activity permission when told to, then starts the service. Also restarts it when it was killed. */
     @PluginMethod
-    public void checkPermissions(PluginCall call) {
-        call.resolve(permissionResult());
-    }
-
-    @Override
-    @PluginMethod
-    public void requestPermissions(PluginCall call) {
-        if (allowed()) call.resolve(permissionResult());
-        else requestPermissionForAlias("activity", call, "onPermission");
+    public void start(PluginCall call) {
+        if (allowed()) run(call);
+        else if (call.getBoolean("ask", false)) requestPermissionForAlias("activity", call, "onActivity");
+        else call.reject("denied");
     }
 
     @PermissionCallback
-    private void onPermission(PluginCall call) {
-        call.resolve(permissionResult());
+    private void onActivity(PluginCall call) {
+        if (allowed()) run(call);
+        else call.reject("denied");
     }
 
+    /** Optional, asked after counting has started: shows today's steps in the notification. */
     @PluginMethod
-    public void start(PluginCall call) {
-        if (sensor == null || !allowed()) {
-            call.reject("Step counter is not available");
-            return;
-        }
-        wanted = true;
-        register();
+    public void askNotifications(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && getPermissionState("notify") != PermissionState.GRANTED) requestPermissionForAlias("notify", call, "onNotify");
+        else call.resolve();
+    }
+
+    @PermissionCallback
+    private void onNotify(PluginCall call) {
         call.resolve();
+    }
+
+    private void run(PluginCall call) {
+        StepService.prefs(getContext()).edit().putBoolean("on", true).commit();
+        try {
+            ContextCompat.startForegroundService(getContext(), new Intent(getContext(), StepService.class));
+            call.resolve(state());
+        } catch (RuntimeException e) {
+            call.reject("Could not start");
+        }
     }
 
     @PluginMethod
     public void stop(PluginCall call) {
-        wanted = false;
-        unregister();
-        call.resolve();
-    }
-
-    private void register() {
-        if (wanted && !registered && allowed()) registered = manager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI);
-    }
-
-    private void unregister() {
-        if (registered) manager.unregisterListener(this);
-        registered = false;
-    }
-
-    /** Re-registering makes the sensor send its current total, so steps walked in the background are picked up. */
-    @Override
-    protected void handleOnResume() {
-        if (registered) unregister();
-        register();
+        StepService.prefs(getContext()).edit().putBoolean("on", false).remove("count").commit();
+        getContext().stopService(new Intent(getContext(), StepService.class));
+        call.resolve(state());
     }
 
     @Override
     protected void handleOnDestroy() {
-        unregister();
+        if (StepService.listener == mine) StepService.listener = null;
     }
-
-    @Override
-    public void onSensorChanged(SensorEvent event) {
-        JSObject o = new JSObject();
-        o.put("count", (long) event.values[0]);
-        o.put("bootTime", System.currentTimeMillis() - SystemClock.elapsedRealtime());
-        notifyListeners("steps", o);
-    }
-
-    @Override
-    public void onAccuracyChanged(Sensor s, int accuracy) {}
 }
