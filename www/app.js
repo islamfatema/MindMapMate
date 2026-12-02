@@ -214,7 +214,7 @@
             ui.status('Thinking…');
             continue;
           }
-          throw new Error(limited ? 'The free AI is busy. Please try again in a minute.' : r.status === 403 && !native ? 'The free AI works only in the Android app. You can still use “Paste a list”.' : 'The free AI is not available right now. You can still use “Paste a list”.');
+          throw new Error(limited ? 'The free AI is busy. Please try again in a minute.' : 'The free AI is not available right now. You can still use “Paste a list”.');
         }
         const text = (await r.text()).replace(/\n-{3,}\s*\n[\s\S]*pollinations[\s\S]*$/i, '').trim();
         if (!text) throw new Error('The AI sent an empty answer. Please try again.');
