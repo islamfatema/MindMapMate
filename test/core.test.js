@@ -117,3 +117,15 @@ test('pasted lists become maps', () => {
   const m = C.createMap('R');
   C.addTree(m, m.root, C.parseDocument(C.outline(m, false)).items);
 });
+
+test('directions links', () => {
+  assert.equal(C.directionsUrl(' 10 Downing St, London ', 'bus'), 'https://www.google.com/maps/dir/?api=1&destination=10%20Downing%20St%2C%20London&travelmode=transit');
+  assert.ok(C.directionsUrl('ঢাকা', 'walk').endsWith('&travelmode=walking'));
+  assert.ok(C.directionsUrl('a&travelmode=x', 'nope').endsWith('a%26travelmode%3Dx&travelmode=driving'));
+  const m = C.createMap('R');
+  const a = C.addChild(m, m.root, 'Cafe');
+  a.place = 'Gulshan 2, Dhaka';
+  const [r] = C.parseBackup(JSON.stringify(m));
+  assert.equal(Object.values(r.nodes).find((n) => n.title === 'Cafe').place, 'Gulshan 2, Dhaka');
+  assert.ok(C.outline(m, true).includes('place Gulshan 2, Dhaka'));
+});

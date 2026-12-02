@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.MMCore;
-  const VERSION = '2.0.1';
+  const VERSION = '2.1.0';
   const REPO = 'https://github.com/islamfatema/MindMapMate';
   const $app = document.getElementById('app');
   const $layers = document.getElementById('layers');
@@ -263,10 +263,13 @@
     for (let x = n; x; x = m.nodes[x.parent]) path.unshift(x.title);
     const b = busy('✨ Finding ideas…');
     try {
-      const txt = await callAI([{ role: 'system', content: 'You suggest sub-topics for a mind map node. Reply with a JSON array of 4 to 6 short strings (at most 7 words each) and no other text. Use the same language as the node.' }, { role: 'user', content: 'Path: ' + path.join(' > ') + '\nAlready there: ' + n.children.map((c) => m.nodes[c].title).join('; ') }], b.ui);
+      const msgs = [{ role: 'system', content: 'You suggest sub-topics for a mind map node. Reply with a JSON array of 4 to 6 short strings (at most 7 words each) and no other text. Use the same language as the node.' }, { role: 'user', content: 'Path: ' + path.join(' > ') + '\nAlready there: ' + n.children.map((c) => m.nodes[c].title).join('; ') }];
+      const txt = await callAI(msgs, b.ui);
       if (!open.includes(b) || map !== m || !m.nodes[id]) return;
-      const j = C.extractJSON(txt);
-      const items = Array.isArray(j) ? j : (j && j.children) || C.parseOutline(txt);
+      const usable = (t) => { const j = C.extractJSON(t); const x = Array.isArray(j) ? j : (j && j.children) || C.parseOutline(t); return x && x.length ? x : null; };
+      let items = usable(txt);
+      if (!items) items = usable(await callAI(msgs, b.ui));
+      if (!open.includes(b) || map !== m || !m.nodes[id]) return;
       let added = 0;
       change(() => { added = C.addTree(m, id, items); });
       b.close();
@@ -383,6 +386,7 @@
           h('button', { onclick: aiNewMap }, '✨ AI mind map'),
           h('button', { onclick: pasteList }, '📋 Paste a list'),
           h('button', { onclick: importFile }, '📂 Import')),
+        h('button', { class: 'wide', onclick: () => directions(settings.lastPlace || '') }, '🧭 Directions: walk, bus or car'),
         h('button', { class: 'wide', onclick: showHealth }, '❤️ Health: steps, calories, BP and sugar log'),
         h('h2', {}, 'Templates'),
         h('div', { class: 'chips' }, C.TEMPLATES.map((t) => h('button', { onclick: async () => { const m = portrait(C.fromTemplate(t)); if (await put(m)) openMap(m.id); } }, t.icon + ' ' + t.name))),
@@ -647,6 +651,7 @@
         h('div', { class: 'txt', role: 'button', tabIndex: 0, style: root ? 'padding-left:10px' : '', onclick: () => editNode(id), onkeydown: (e) => { if (e.key === 'Enter') editNode(id); } },
           h('span', { class: 't', style: root ? 'font-weight:700' : '' }, n.title || 'Untitled'),
           C.metaLine(n) ? h('small', {}, C.metaLine(n)) : null,
+          n.place ? h('small', {}, '🧭 ' + n.place) : null,
           n.note ? h('div', { class: 'note' }, n.note) : null,
           src ? h('img', { src, alt: '' }) : null)));
       n.children.forEach((c) => walk(c, d + 1));
@@ -658,6 +663,59 @@
     ui.list.scrollTop = keep;
   }
 
+  /* ---------- addresses and directions ---------- */
+  /* Address suggestions from Photon (OpenStreetMap), for any country. onPick(props, streetLine, fullLabel). */
+  function suggest(input, onPick) {
+    const box = h('div', { class: 'ac', hidden: true });
+    let timer, tok = 0;
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      const q = input.value.trim(), mine = ++tok;
+      if (q.length < 4) { box.hidden = true; return; }
+      timer = setTimeout(async () => {
+        try {
+          const d = await (await fetch('https://photon.komoot.io/api/?limit=5&q=' + encodeURIComponent(q))).json();
+          if (mine !== tok) return;
+          const list = (d.features || []).map((x) => x.properties || {});
+          box.replaceChildren(...list.map((p) => {
+            const city = p.city || p.town || p.district || '';
+            let line = [p.housenumber, p.street || p.name].filter(Boolean).join(' ');
+            /* Keep a house or flat number the user typed when the service does not know it. */
+            const typed = q.match(/^\s*((?:house|flat|apt|unit|road|h-)?\s*#?\d+[a-z]?)\b/i);
+            if (!p.housenumber && typed && !line.startsWith(typed[1])) line = typed[1].trim() + ' ' + line;
+            const label = [p.street && p.name && p.name !== p.street ? p.name : '', line, city, p.state, p.postcode, p.country].filter(Boolean).join(', ');
+            return h('button', { onclick: () => { box.hidden = true; onPick(p, line, label); } }, label);
+          }));
+          box.hidden = !list.length;
+        } catch (e) { box.hidden = true; }
+      }, 500);
+    });
+    return box;
+  }
+  function directions(dest) {
+    const inp = h('input', { type: 'text', value: dest || '', maxLength: 300, placeholder: 'Address or place, any country', 'aria-label': 'Where to?' });
+    const sug = suggest(inp, (p, line, label) => { inp.value = label; });
+    const go = (how) => {
+      const v = inp.value.trim();
+      if (!v) { toast('Please write where you want to go'); inp.focus(); return; }
+      settings.lastPlace = v.slice(0, 300);
+      saveSettings();
+      const a = h('a', { href: C.directionsUrl(v, how), target: '_blank', rel: 'noopener' });
+      document.body.append(a);
+      a.click();
+      a.remove();
+    };
+    sheet('🧭 Directions', h('div', {},
+      h('label', { class: 'f' }, 'Where to?'), inp, sug,
+      h('div', { class: 'modes' },
+        h('button', { onclick: () => go('walk') }, h('span', {}, '🚶'), 'Walk'),
+        h('button', { onclick: () => go('bus') }, h('span', {}, '🚌'), 'Bus / train'),
+        h('button', { onclick: () => go('car') }, h('span', {}, '🚗'), 'Car'),
+        h('button', { onclick: () => go('bike') }, h('span', {}, '🚲'), 'Bike')),
+      h('p', { class: 'fine' }, 'Type the address in any language. You do not have to pick a suggestion: Google Maps finds the place and shows the route from where you are now. Tap 🎤 on the keyboard to say it. Bus and train routes exist only where the city shares them with Google.')));
+    if (!dest) inp.focus();
+  }
+
   /* ---------- idea editor ---------- */
   function editNode(id) {
     const m = map, n = m.nodes[id];
@@ -667,6 +725,8 @@
     const prio = h('select', {}, ...[['', 'None'], ['low', '🟢 Low'], ['medium', '🟠 Medium'], ['high', '🔴 High']].map(([v, l]) => h('option', { value: v, selected: n.priority === v }, l)));
     const budget = h('input', { type: 'number', inputMode: 'decimal', min: '0', step: 'any', value: n.budget, placeholder: '0' });
     const zip = h('input', { type: 'text', value: n.zip, maxLength: 20, placeholder: 'e.g. 11432' });
+    const place = h('input', { type: 'text', value: n.place || '', maxLength: 300, placeholder: 'Address or place, any country' });
+    const placeSug = suggest(place, (p, line, label) => { place.value = label; });
     const note = h('textarea', { value: n.note, maxLength: 20000, placeholder: 'Notes, tasks, strategy…' });
     let color = n.color, pic = n.img ? m.images[n.img] : '', picNew = false;
     const colors = h('div', { class: 'colors' });
@@ -685,37 +745,15 @@
       c = c || {};
       const f = (k, ph, type) => h('input', { type: type || 'text', value: c[k] || '', placeholder: ph, 'aria-label': ph, maxLength: 300 });
       const r = { name: f('name', 'Name'), phone: f('phone', 'Phone', 'tel'), address: f('address', 'Address'), city: f('city', 'City'), state: f('state', 'State'), zip: f('zip', 'Zip code') };
-      const sug = h('div', { class: 'ac', hidden: true });
-      let timer, tok = 0;
-      r.address.addEventListener('input', () => {
-        clearTimeout(timer);
-        const q = r.address.value.trim(), mine = ++tok;
-        if (q.length < 4) { sug.hidden = true; return; }
-        timer = setTimeout(async () => {
-          try {
-            const d = await (await fetch('https://photon.komoot.io/api/?limit=5&q=' + encodeURIComponent(q))).json();
-            if (mine !== tok) return;
-            const list = (d.features || []).map((x) => x.properties || {});
-            sug.replaceChildren(...list.map((p) => {
-              const city = p.city || p.town || p.district || '';
-              const line = [p.housenumber, p.street || p.name].filter(Boolean).join(' ');
-              return h('button', { onclick: () => {
-                /* Keep a house or flat number the user typed when the service does not know it. */
-                const typed = q.match(/^\s*((?:house|flat|apt|unit|road|h-)?\s*#?\d+[a-z]?)\b/i);
-                r.address.value = !p.housenumber && typed && !line.startsWith(typed[1]) ? typed[1].trim() + ' ' + line : line;
-                r.city.value = city; r.state.value = p.state || ''; r.zip.value = p.postcode || '';
-                sug.hidden = true;
-              } }, [line, city, p.state, p.postcode, p.country].filter(Boolean).join(', '));
-            }));
-            sug.hidden = !list.length;
-          } catch (e) { sug.hidden = true; }
-        }, 500);
+      const sug = suggest(r.address, (p, line) => {
+        r.address.value = line;
+        r.city.value = p.city || p.town || p.district || ''; r.state.value = p.state || ''; r.zip.value = p.postcode || '';
       });
       const links = h('div', { class: 'row' });
       const tel = (c.phone || '').replace(/[^\d+]/g, '');
       if (tel) links.append(h('a', { href: 'tel:' + tel }, '📞 Call'));
       const adr = [c.address, c.city, c.state, c.zip].filter(Boolean).join(', ');
-      if (adr) links.append(h('a', { href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(adr), target: '_blank', rel: 'noopener' }, '🗺️ Map'));
+      if (adr) links.append(h('button', { onclick: () => directions(adr) }, '🧭 Directions'));
       const el = h('div', { class: 'contact' }, h('div', { class: 'g2' }, r.name, r.phone), r.address, sug, h('div', { class: 'g2' }, r.city, r.state), h('div', { class: 'g2' }, r.zip,
         h('button', { class: 'danger', onclick: () => { rows.splice(rows.indexOf(r), 1); el.remove(); } }, 'Remove')), links);
       rows.push(r);
@@ -731,7 +769,7 @@
         const x = m.nodes[id];
         let img = x.img;
         if (picNew) { img = ''; if (pic) { img = C.uid(); m.images[img] = pic; } }
-        Object.assign(x, { title: t, date: date.value, priority: prio.value, budget: b ? String(Number(b)) : '', zip: C.clean(zip.value, 20), note: C.clean(note.value, 20000, true), color, img,
+        Object.assign(x, { title: t, date: date.value, priority: prio.value, budget: b ? String(Number(b)) : '', zip: C.clean(zip.value, 20), place: C.clean(place.value, 300), note: C.clean(note.value, 20000, true), color, img,
           contacts: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, e]) => [k, C.clean(e.value, 300)]))).filter((c) => Object.values(c).some(Boolean)) });
       });
       s.close();
@@ -741,6 +779,8 @@
       h('div', { class: 'g2' },
         h('div', {}, h('label', { class: 'f' }, 'Target date'), date), h('div', {}, h('label', { class: 'f' }, 'Priority'), prio),
         h('div', {}, h('label', { class: 'f' }, 'Budget ($)'), budget), h('div', {}, h('label', { class: 'f' }, 'Zip code'), zip)),
+      h('label', { class: 'f' }, 'Place'), place, placeSug,
+      h('button', { style: 'margin-top:8px', onclick: () => directions(place.value.trim()) }, '🧭 Directions'),
       h('label', { class: 'f' }, 'Notes'), note,
       h('label', { class: 'f' }, 'Color'), colors,
       h('label', { class: 'f' }, 'Photo'), pics,

@@ -32,6 +32,10 @@ If you have the old 1.0 version, uninstall it first. It was signed with a differ
 - Uses the free Pollinations.ai service, limited to about one answer every 45 seconds. The app waits and retries.
 - Without AI, paste any bulleted list and it becomes a map
 
+**Directions**
+- Type or say any address, in any country, and get the route by walking, bus or train, car or bike
+- Opens Google Maps from where you are. Contacts and ideas with an address have a Directions button too
+
 **Health**
 - Step counter using the phone's step sensor, with estimated calories and distance. It keeps counting with the screen locked
 - Logbook for blood pressure and blood sugar, with charts and a CSV report for your doctor
@@ -48,6 +52,7 @@ Maps and health data stay on the phone, apart from Android's own device backup i
 | AI | Pollinations.ai | What you type, and map titles when you ask for ideas. Never contacts, notes, photos or health data. |
 | Address suggestions | Photon by Komoot | The address you are typing |
 | Weather | Open-Meteo | Location rounded to about 1 km |
+| Directions | Google Maps | The address you chose, when you tap a travel mode |
 
 ## Build
 

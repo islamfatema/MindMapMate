@@ -19,7 +19,7 @@
 
   function makeNode(title, parent) {
     return { id: uid(), parent: parent || null, children: [], title: title || '', note: '', date: '', priority: '',
-      budget: '', zip: '', contacts: [], img: '', color: '', done: false, collapsed: false };
+      budget: '', zip: '', place: '', contacts: [], img: '', color: '', done: false, collapsed: false };
   }
 
   function createMap(title) {
@@ -138,6 +138,7 @@
       dst.priority = PRIORITIES.includes(s.priority) ? s.priority : '';
       dst.budget = s.budget !== '' && s.budget != null && Number.isFinite(Number(s.budget)) && Number(s.budget) >= 0 ? String(Number(s.budget)) : '';
       dst.zip = clean(s.zip, 20);
+      dst.place = clean(s.place, 300);
       dst.color = /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : '';
       dst.done = s.done === true;
       dst.contacts = (Array.isArray(s.contacts) ? s.contacts : []).slice(0, 50).filter((c) => c && typeof c === 'object').map((c) => ({
@@ -207,6 +208,7 @@
     if (n.date) p.push('📅 ' + n.date.slice(5).replace('-', '/'));
     if (n.budget) p.push('💰 ' + money(n.budget));
     if (n.zip) p.push('📍 ' + n.zip);
+    if (n.place) p.push('🧭');
     if (n.contacts.length) p.push('👤' + n.contacts.length);
     if (n.note) p.push('📝');
     return p.join('  ');
@@ -336,6 +338,7 @@
         if (n.date) x.push('due ' + n.date);
         if (n.budget) x.push('budget ' + money(n.budget));
         if (n.zip) x.push('zip ' + n.zip);
+        if (n.place) x.push('place ' + n.place);
         if (x.length) line += ' (' + x.join(', ') + ')';
       }
       out.push(line);
@@ -438,6 +441,13 @@
     return out;
   }
 
+  const TRAVEL = { walk: 'walking', bus: 'transit', car: 'driving', bike: 'bicycling' };
+
+  /* Google Maps directions from the person's current location. Works in every country; bus routes depend on the city. */
+  function directionsUrl(dest, how) {
+    return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(String(dest).trim()) + '&travelmode=' + (TRAVEL[how] || 'driving');
+  }
+
   const TEMPLATES = [
     { icon: '🚀', name: 'Project plan', items: [{ title: 'Goals', children: ['What success looks like', 'Deadline'] }, { title: 'Team', children: ['Owner', 'Helpers'] }, { title: 'Tasks', children: ['To do', 'Doing', 'Done'] }, { title: 'Budget', children: ['Costs', 'Income'] }, { title: 'Risks', children: ['What could go wrong', 'Plan B'] }] },
     { icon: '🎓', name: 'Study notes', items: [{ title: 'Key ideas', children: ['Idea 1', 'Idea 2'] }, { title: 'Definitions' }, { title: 'Examples' }, { title: 'Questions' }, { title: 'Summary' }] },
@@ -455,5 +465,5 @@
 
   return { PALETTE, PRIORITIES, LAYOUTS, TEMPLATES, uid, createMap, mapTitle, addChild, addSibling, addTree, removeNode, descendants, reparent,
     moveNode, sanitizeMap, parseBackup, pruneImages, stats, localDate, money, metaLine, wrap, layout, outline, parseOutline, parseDocument, extractJSON,
-    jpegToPdf, fromTemplate, clean };
+    jpegToPdf, fromTemplate, clean, directionsUrl };
 });
