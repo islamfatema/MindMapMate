@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.MMCore;
-  const VERSION = '2.2.0';
+  const VERSION = '2.3.0';
   const REPO = 'https://github.com/islamfatema/MindMapMate';
   const $app = document.getElementById('app');
   const $layers = document.getElementById('layers');
@@ -362,7 +362,7 @@
     const tick = () => { now.textContent = '📅 ' + new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + '  ⏰ ' + new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); };
     tick();
     clock = setInterval(tick, 5000);
-    const weather = h('button', { onclick: () => getWeather(weather) }, weatherText || '🌤️ Show weather');
+    const weather = h('button', { onclick: () => getWeather(weather, false) }, (settings.wx && settings.wx.text) || '🌤️ Weather');
     const grid = h('div', { class: 'maps' });
     const search = h('input', { type: 'search', placeholder: '🔍 Search all maps', 'aria-label': 'Search all maps', oninput: () => fill() });
     let maps = [];
@@ -397,6 +397,7 @@
         h('div', { class: 'chips' }, C.TEMPLATES.map((t) => h('button', { onclick: async () => { const m = portrait(C.fromTemplate(t)); if (await put(m)) openMap(m.id); } }, t.icon + ' ' + t.name))),
         h('h2', {}, 'My maps'), search, h('div', { style: 'height:12px' }), grid,
         h('p', { class: 'credit' }, 'Free, no ads, no account. Made by Fatema Islam'))));
+    getWeather(weather, true);
     try { maps = (await dbAll()).sort((a, b) => b.updated - a.updated); } catch (e) { toast('Storage is not available in this browser mode'); }
     fill();
   }
@@ -426,19 +427,49 @@
       }, 'danger']
     ]);
   }
-  let weatherText = '';
-  function getWeather(btn) {
-    if (!navigator.geolocation) { btn.textContent = '🌤️ Not available'; return; }
-    btn.textContent = '🌤️ Loading…';
-    navigator.geolocation.getCurrentPosition(async (p) => {
-      try {
-        /* Two decimals is about 1 km: enough for weather without sending an exact position. */
-        const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.coords.latitude.toFixed(2)}&longitude=${p.coords.longitude.toFixed(2)}&current_weather=true`);
-        const c = (await r.json()).current_weather.temperature;
-        weatherText = `🌤️ ${Math.round(c)}°C / ${Math.round(c * 9 / 5 + 32)}°F`;
-        btn.textContent = weatherText;
-      } catch (e) { btn.textContent = '🌤️ Offline, tap to retry'; }
-    }, () => { btn.textContent = '🌤️ Location is off'; }, { timeout: 15000, maximumAge: 600000 });
+  /* Weather shows by itself on the home screen. Android asks for location once; after that it is automatic. */
+  const WX = { 0: '☀️', 1: '🌤️', 2: '⛅', 3: '☁️', 45: '🌫️', 48: '🌫️', 51: '🌦️', 53: '🌦️', 55: '🌦️', 61: '🌧️', 63: '🌧️', 65: '🌧️', 66: '🌧️', 67: '🌧️', 71: '🌨️', 73: '🌨️', 75: '❄️', 77: '🌨️', 80: '🌦️', 81: '🌧️', 82: '⛈️', 85: '🌨️', 86: '❄️', 95: '⛈️', 96: '⛈️', 99: '⛈️' };
+  function position(ask) {
+    if (native && plugins.Place) return plugins.Place.locate({ ask }).catch((e) => { throw new Error(String(e && e.message) || 'timeout'); });
+    return new Promise((ok, no) => {
+      if (!navigator.geolocation) return no(new Error('off'));
+      navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lon: p.coords.longitude }),
+        (e) => no(new Error(e.code === 1 ? 'denied' : 'timeout')), { timeout: 15000, maximumAge: 1800000 });
+    });
+  }
+  async function getWeather(btn, auto) {
+    const w = settings.wx;
+    if (auto && w && Date.now() - w.t < 20 * 60000) { btn.textContent = w.text; return; }
+    if (auto && w) btn.textContent = w.text;
+    /* Ask for permission by itself only the first time; later a tap asks again. */
+    const ask = !auto || !settings.wxAsked;
+    if (auto && !ask && settings.wxDenied) { btn.textContent = '🌤️ Tap for weather'; return; }
+    if (!w || !auto) btn.textContent = '🌤️ Finding weather…';
+    if (ask) { settings.wxAsked = true; saveSettings(); }
+    try {
+      const p = await position(ask);
+      settings.wxDenied = false;
+      const lat = Number(p.lat).toFixed(2), lon = Number(p.lon).toFixed(2);
+      const [wx, pl] = await Promise.all([
+        fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`).then((r) => r.json()),
+        fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&limit=1`).then((r) => r.json()).catch(() => null)
+      ]);
+      const c = wx.current.temperature_2m;
+      if (!Number.isFinite(c)) throw new Error('offline');
+      const pr = pl && pl.features && pl.features[0] && pl.features[0].properties;
+      const place = pr ? pr.city || pr.town || pr.village || pr.district || pr.county || pr.state || '' : '';
+      const text = `${WX[wx.current.weather_code] || '🌡️'} ${Math.round(c)}°C / ${Math.round(c * 9 / 5 + 32)}°F` + (place ? ' · ' + place : '');
+      settings.wx = { text, t: Date.now() };
+      saveSettings();
+      if (btn.isConnected) btn.textContent = text;
+    } catch (e) {
+      const m = e.message;
+      if (m === 'denied') { settings.wxDenied = true; saveSettings(); }
+      if (!btn.isConnected) return;
+      if (w && auto) return;
+      btn.textContent = m === 'denied' ? '🌤️ Tap to allow location' : m === 'off' ? '🌤️ Turn on location, then tap' : '🌤️ No weather, tap to retry';
+      if (!auto && m === 'denied') toast('Allow location for MindMapMate in the phone settings to see the weather');
+    }
   }
   function showSettings() {
     const th = h('select', { onchange: () => { settings.theme = th.value; saveSettings(); applyTheme(); } },
@@ -450,7 +481,7 @@
       h('button', { onclick: () => { open.slice().forEach((o) => o.close()); importFile(); } }, '📂 Import a backup'),
       h('p', { class: 'fine' }, 'Maps and steps are saved only on this device. Make a backup before you uninstall the app or clear its data.'),
       h('label', { class: 'f' }, 'Privacy'),
-      h('p', { class: 'fine' }, 'No account, no ads, no tracking. Internet is used only for AI (Pollinations.ai), address suggestions (Photon by Komoot) and weather (Open-Meteo), and only when you use them.'),
+      h('p', { class: 'fine' }, 'No account, no ads, no tracking. Internet is used only for AI (Pollinations.ai), address suggestions (Photon by Komoot) and weather (Open-Meteo, with the town name from Photon). Weather uses your location rounded to about 1 km.'),
       h('label', { class: 'f' }, 'About'),
       h('p', { class: 'fine' }, 'MindMapMate ' + VERSION + ', designed and developed by Fatema Islam. ', h('a', { href: 'https://github.com/islamfatema', target: '_blank', rel: 'noopener' }, 'GitHub'), ' · ', h('a', { href: REPO, target: '_blank', rel: 'noopener' }, 'Source code'))));
   }

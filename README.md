@@ -39,6 +39,8 @@ If you have the old 1.0 version, uninstall it first. It was signed with a differ
 **Steps**
 - Step counter using the phone's step sensor, with estimated calories and distance. It keeps counting with the screen locked
 
+Weather shows on the home screen by itself after you allow approximate location once.
+
 Everything except AI, address suggestions and weather works offline.
 
 ## Privacy
@@ -49,7 +51,7 @@ Maps and step data stay on the phone, apart from Android's own device backup if 
 | --- | --- | --- |
 | AI | Pollinations.ai | What you type, and map titles when you ask for ideas. Never contacts, notes, photos or step data. |
 | Address suggestions | Photon by Komoot | The address you are typing |
-| Weather | Open-Meteo | Location rounded to about 1 km |
+| Weather | Open-Meteo and Photon | Location rounded to about 1 km, to show the temperature and town name |
 | Directions | Google Maps | The address you chose, when you tap a travel mode |
 
 ## Build
